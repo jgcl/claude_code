@@ -15,7 +15,7 @@ Arquivo `scripts/kcenv` no checkout de `claude_code`, acessível pelo symlink `~
 ## Linux Mint
 
 ```bash
-sudo apt install libsecret-tools
+sudo apt install libsecret-tools python3-gi gir1.2-secret-1
 mkdir -p ~/.local/bin
 ln -s /Projects/claude_code/scripts/kcenv ~/.local/bin/kcenv
 ```
@@ -26,15 +26,15 @@ Para a Cloudflare, use **Atalhos → kcenv → criar env**, escolha o `.env` e c
 
 ### Variáveis globais por SSH
 
-No Linux Mint, `~/.config/kcenv/global.env` (permissão `0600`) contém os nomes das variáveis globais. Os valores ficam no GNOME Keyring. Rode `/Projects/salvar-env-global.py` para cadastrar ou atualizar uma variável de qualquer pasta. O script aceita o nome como argumento e pergunta quando ele é omitido.
+No Linux Mint, `~/.config/kcenv/global.env` (permissão `0600`) contém os nomes das variáveis globais. Os valores ficam no GNOME Keyring. Use **Atalhos → kcenv → salvar env global** no `claudinho` ou rode o script `scripts/salvar-env-global.py` no checkout de `claude_code`. Na linha de comando, o script aceita o nome como argumento e pergunta quando ele é omitido.
 
 ```bash
-/Projects/salvar-env-global.py CLOUDFLARE_API_TOKEN
+/Projects/claude_code/scripts/salvar-env-global.py CLOUDFLARE_API_TOKEN
 kcenv list "$HOME/.config/kcenv/global.env"
 kcenv run "$HOME/.config/kcenv/global.env" -- <comando>
 ```
 
-`/Projects/salvar-token-cloudflare.py` chama o script com `CLOUDFLARE_API_TOKEN` já selecionado.
+Nesta máquina, `/Projects/salvar-env-global.py` aponta para o script do repositório. `/Projects/salvar-token-cloudflare.py` chama o mesmo script com `CLOUDFLARE_API_TOKEN` já selecionado.
 
 Em uma sessão SSH sem interface gráfica, `kcenv: falha ao gravar no Secret Service da sessão` pode indicar que o chaveiro **Login** está bloqueado e que o GNOME falhou ao abrir o prompt gráfico. Nesse caso, o script pede a senha do chaveiro no terminal e desbloqueia o serviço que já está rodando. Depois pede o valor da variável e o envia para `kcenv add` pelo stdin. Os prompts de senha e valor são mascarados.
 

@@ -870,13 +870,19 @@ def kcenv_migrar(scr):
 
 
 def kcenv(scr):
-    """Submenu do kcenv: criar uma env no chaveiro ou migrar um arquivo existente."""
-    r = pick(scr, "kcenv · segredos no chaveiro", ["criar env", "migrar arquivo"],
+    """Submenu do kcenv para criar ou migrar segredos no chaveiro."""
+    options = ["criar env", "migrar arquivo"]
+    if sys.platform.startswith("linux"):
+        options.append("salvar env global")
+    r = pick(scr, "kcenv · segredos no chaveiro", options,
              sub="os valores vão pro chaveiro; o arquivo fica sem eles")
     if r == "criar env":
         kcenv_criar(scr)
     elif r == "migrar arquivo":
         kcenv_migrar(scr)
+    elif r == "salvar env global":
+        script = Path(__file__).resolve().with_name("salvar-env-global.py")
+        outside(scr, lambda: (run([str(script)]), pause()))
 
 
 TUNEL = {
