@@ -147,9 +147,7 @@ def short(p):
 
 # ---------- sessões ----------
 _CLAUDE_CACHE = {}                           # arquivo -> (mtime, dict | None)
-TMUX_HOST = "gabriel@192.168.31.147"          # mesmo servidor do comando dev
-TMUX_SSH = ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=2"]
-TMUX_TOOLS = {"OpenCode": "opencode", "Claude": "claude", "Codex": "codex"}
+TMUX_TOOLS = {"OpenCode": "opencode", "Claude": "claude", "Codex": "codex", "Terminal": SHELL}
 
 
 def claude_sessions():
@@ -255,14 +253,13 @@ def load_sessions():
 
 def tmux_sessions():
     entries = [dict(tool="tmux", id=None, title="Iniciar ferramenta")]
-    command = "tmux list-sessions -F '#{session_id} #{session_name}'"
     try:
-        result = subprocess.run([*TMUX_SSH, "-T", TMUX_HOST, command], stdin=subprocess.DEVNULL,
+        result = subprocess.run(["tmux", "list-sessions", "-F", "#{session_id} #{session_name}"],
                                 capture_output=True, text=True, errors="replace", timeout=3)
     except (OSError, subprocess.TimeoutExpired):
         result = None
     if result is None or result.returncode not in (0, 1):
-        entries[0]["title"] += " (servidor indisponível)"
+        entries[0]["title"] += " (tmux indisponível)"
         return entries
     for line in result.stdout.splitlines():
         target, _, name = line.partition(" ")
@@ -628,24 +625,29 @@ def default_session_cmd(s):
 
 
 def open_tmux(scr, target):
+    inside = bool(os.environ.get("TMUX"))
     if target is None:
-        choice = pick(scr, "Iniciar via tmux", list(TMUX_TOOLS), sub="Pasta pessoal no servidor do dev")
+        choice = pick(scr, "Iniciar via tmux", list(TMUX_TOOLS), sub=short(START))
         if choice is None:
             return
-        command = f'''tool={TMUX_TOOLS[choice]}
-PATH="$HOME/.local/bin:$HOME/.opencode/bin:$PATH"
-if ! command -v "$tool" >/dev/null; then
-    printf 'comando não encontrado no servidor: %s\n' "$tool" >&2
-    exit 127
-fi
-stamp=$(date +%Y-%m-%d-%H-%M-%S) || exit
-exec tmux new-session -s "$tool-$stamp-$$" -c "$HOME" -e "PATH=$PATH" "$tool"
-'''
+        tool = TMUX_TOOLS[choice]
+        executable = shutil.which(tool)
+        if not executable:
+            return outside(scr, lambda: (print(f"comando não encontrado: {tool}"), pause()))
+        stamp = time.strftime("%Y-%m-%d-%H-%M-%S")
+        name = f"{choice.lower()}-{stamp}-{os.urandom(4).hex()}"
+        path = os.environ.get("PATH", os.defpath)
+        cmd = ["tmux", "new-session"]
+        if inside:
+            cmd.append("-d")
+        cmd += ["-s", name, "-c", START, "-e", f"PATH={path}", shlex.join(["exec", executable])]
+        if inside:
+            cmd += [";", "switch-client", "-t", f"={name}"]
     else:
-        command = shlex.join(["exec", "tmux", "attach-session", "-t", target])
+        cmd = ["tmux", "switch-client" if inside else "attach-session", "-t", target]
 
     def go():
-        if run([*TMUX_SSH, "-t", TMUX_HOST, command]):
+        if run(cmd) not in (0, 127):
             pause()
     outside(scr, go)
 
