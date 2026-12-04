@@ -1,0 +1,15 @@
+{
+  "hooks": {
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ -n \"$SESSION_RECALL_SKIP\" ] || { d=$(cat); (printf '%s' \"$d\" | nohup python3 \"${CLAUDE_PLUGIN_ROOT}/skills/session-recall/session_recall.py\" sync --quiet --hook --embed >/dev/null 2>&1 &); }",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}

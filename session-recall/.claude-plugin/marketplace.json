@@ -1,0 +1,16 @@
+{
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+  "name": "session-recall",
+  "description": "Marketplace local do plugin session-recall.",
+  "owner": {
+    "name": "gabriel"
+  },
+  "plugins": [
+    {
+      "name": "session-recall",
+      "description": "Busca híbrida (BM25 + vetores) nas suas sessões e notas, com comando de resume.",
+      "source": "./",
+      "category": "productivity"
+    }
+  ]
+}

@@ -1,0 +1,361 @@
+#!/usr/bin/env python3
+"""kcenv — move segredos de um .env pro Keychain do macOS.
+
+Uso:
+  kcenv import [--yes] <arquivo.env>   # escolhe as chaves e move os valores pro Keychain
+  kcenv list <arquivo.env>             # mostra o que já está no Keychain (sem valores)
+  kcenv export <arquivo.env>           # imprime: export KEY='valor'  (avalie com eval)
+  kcenv run <arquivo.env> -- <cmd...>  # roda o comando com os segredos injetados
+  kcenv add <arquivo> CHAVE            # grava o valor lido do stdin e deixa CHAVE= no arquivo
+  kcenv import <arquivo> --json        # lista candidatas em JSON (para o menu do claudinho)
+  kcenv import <arquivo> --only 1,3    # migra só as candidatas escolhidas (sem prompt)
+
+Depois do import, o .env fica com as chaves vazias (KEY=) e os valores passam a viver
+no Keychain. O app não muda: rode-o via `kcenv run .env -- <comando>`.
+
+Serviço no Keychain: kcenv:<diretório absoluto do .env>; conta: nome da variável.
+Os valores nunca aparecem em argv (vão por stdin pro `security -i`).
+
+shortcut: valores multi-linha e linhas sem '=' não são migrados; .env com aspas
+internas é lido cru. Subir pra parser de dotenv se algum .env real precisar.
+"""
+
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+
+SECRET_HINTS = re.compile(
+    r"(SECRET|TOKEN|PASSWORD|PASSWD|PASS|PRIVATE|CREDENTIAL|APIKEY|API_KEY|ACCESS_KEY|AUTH|DSN|CONN)",
+    re.IGNORECASE,
+)
+URL_WITH_CREDS = re.compile(r"^[a-z][a-z0-9+.-]*://[^/\s:@]+:[^/\s@]+@", re.IGNORECASE)
+SHELL_NAMES = {".zshrc", ".zshenv", ".zprofile", ".zlogin", ".bashrc", ".bash_profile", ".profile"}
+SHELL_EXPORT = re.compile(r"^(\s*(?:#\s*)?export\s+)([A-Za-z_][A-Za-z0-9_]*)=(.*)$")
+
+
+def service_for(path):
+    return "kcenv:" + os.path.dirname(os.path.abspath(path))
+
+
+def is_shell(path):
+    return os.path.basename(path) in SHELL_NAMES
+
+
+def parse_shell(path):
+    """[(linha_original, chave|None, valor)] para `export KEY=valor` (aceita linha comentada).
+    Valor dinâmico ($VAR, $(cmd), `cmd`) vira None: não dá pra migrar."""
+    out = []
+    with open(path, encoding="utf-8") as f:
+        for line in f.read().splitlines():
+            m = SHELL_EXPORT.match(line)
+            if not m:
+                out.append((line, None, None))
+                continue
+            key = m.group(2)
+            value = m.group(3).strip()
+            if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
+                value = value[1:-1]
+            if any(c in value for c in "$`(\\"):
+                value = None
+            out.append((line, key, value))
+    return out
+
+
+def parse_env(path):
+    """[(linha_original, chave|None, valor|None)] — None = comentário/linha vazia."""
+    out = []
+    with open(path, encoding="utf-8") as f:
+        for raw in f.read().splitlines():
+            line = raw
+            stripped = line.strip()
+            if not stripped or stripped.startswith("#") or "=" not in line:
+                out.append((line, None, None))
+                continue
+            body = stripped[5:] if stripped.startswith("export ") else stripped
+            key, _, value = body.partition("=")
+            key = key.strip()
+            value = value.strip()
+            if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
+                value = value[1:-1]
+            out.append((line, key, value))
+    return out
+
+
+def is_secret(key, value):
+    return bool(SECRET_HINTS.search(key) or URL_WITH_CREDS.match(value))
+
+
+def kc_get(service, account):
+    p = subprocess.run(
+        ["security", "find-generic-password", "-a", account, "-s", service, "-w"],
+        capture_output=True, text=True,
+    )
+    return p.stdout.rstrip("\n") if p.returncode == 0 else None
+
+
+def kc_set(service, account, value):
+    cmd = "add-generic-password -a {a} -s {s} -w {w} -U\n".format(
+        a=json.dumps(account), s=json.dumps(service), w=json.dumps(value)
+    )
+    p = subprocess.run(["security", "-i"], input=cmd, capture_output=True, text=True)
+    if p.returncode != 0:
+        raise RuntimeError(p.stderr.strip() or "security add-generic-password falhou")
+
+
+def parse_selection(text, n):
+    text = text.strip().lower()
+    if text in ("", "enter"):
+        return None  # aceita pré-seleção
+    if text == "all":
+        return set(range(1, n + 1))
+    if text == "none":
+        return set()
+    picked = set()
+    for part in text.replace(" ", "").split(","):
+        if not part:
+            continue
+        if "-" in part:
+            a, _, b = part.partition("-")
+            picked.update(range(int(a), int(b) + 1))
+        else:
+            picked.add(int(part))
+    return picked
+
+
+def entries_for(path):
+    return parse_shell(path) if is_shell(path) else parse_env(path)
+
+
+def parse_import_flags(argv):
+    path, flags, only = None, set(), None
+    i = 1
+    while i < len(argv):
+        a = argv[i]
+        if a == "--only" and i + 1 < len(argv):
+            i += 1
+            only = argv[i]
+        elif a.startswith("--"):
+            flags.add(a)
+        elif path is None:
+            path = a
+        i += 1
+    if not path:
+        usage()
+    return path, flags, only
+
+
+def list_candidates(path):
+    service = service_for(path)
+    shell = is_shell(path)
+    out = []
+    for line, key, value in entries_for(path):
+        if not key or not value:
+            continue
+        out.append({"index": len(out) + 1, "key": key, "chars": len(value),
+                    "secret": is_secret(key, value),
+                    "commented": shell and line.lstrip().startswith("#"),
+                    "existing": kc_get(service, key) is not None})
+    return out
+
+
+def apply_import(path, chosen):
+    service = service_for(path)
+    shell = is_shell(path)
+    entries = entries_for(path)
+    candidates = [(i, k, v) for i, (_, k, v) in enumerate(entries) if k and v]
+    moved = []
+    for n, (i, key, value) in enumerate(candidates, 1):
+        if n in chosen:
+            kc_set(service, key, value)
+            moved.append(key)
+    if not moved:
+        print("Nada selecionado. Arquivo intacto.")
+        return 0
+
+    backup = path + ".kcenv-bak"
+    shutil.copy2(path, backup)
+    moved_set = set(moved)
+    lines = []
+    for line, key, value in entries:
+        if key in moved_set and value:
+            m = SHELL_EXPORT.match(line)
+            prefix = m.group(1) if m else ("export " if shell else "")
+            lines.append(f"{prefix}{key}=")
+        else:
+            lines.append(line)
+    text = "\n".join(lines) + "\n"
+    if shell:
+        block = '# Segredos no Keychain (kcenv)\neval "$(kcenv export {} 2>/dev/null)"'.format(path)
+        if "kcenv export" not in text:
+            text = text.rstrip("\n") + "\n\n" + block + "\n"
+    else:
+        text = (
+            "# Segredos deste arquivo estão no Keychain (kcenv). Rode: "
+            f"kcenv run {os.path.basename(path)} -- <comando>\n" + text
+        )
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(text)
+
+    git_tracked = subprocess.run(
+        ["git", "ls-files", "--error-unmatch", path], capture_output=True, text=True
+    ).returncode == 0
+    print(f"\nMovidas {len(moved)}: {', '.join(moved)}")
+    print(f"Backup com os valores: {backup}")
+    if shell:
+        print("Linhas esvaziadas e bloco de eval adicionado no fim.")
+    else:
+        print(f"Próximo passo: kcenv run {os.path.basename(path)} -- <comando>")
+    if git_tracked:
+        print(
+            "\nATENÇÃO: este arquivo está versionado no git. O segredo já pode estar no "
+            "histórico: rotacione as credenciais e adicione o arquivo ao .gitignore."
+        )
+    return 0
+
+
+def cmd_import(argv):
+    path, flags, only = parse_import_flags(argv)
+    cands = list_candidates(path)
+    if not cands:
+        print("Nada para migrar: nenhuma variável com valor estático.")
+        return 0
+    if "--json" in flags:
+        print(json.dumps(cands))
+        return 0
+    if only is not None:
+        chosen = parse_selection(only, len(cands))
+    elif "--yes" in flags:
+        chosen = {c["index"] for c in cands if c["secret"]}
+        print(f"--yes: {len(chosen)} variável(is) pré-selecionada(s).")
+    else:
+        print(f"\n{path}  (Keychain: {service_for(path)})\n")
+        for c in cands:
+            state = "já no keychain" if c["existing"] else f"{c['chars']} chars"
+            if c["commented"]:
+                state += ", comentada"
+            print(f"  [{'*' if c['secret'] else ' '}] {c['index']:>2}. {c['key']:<32} {state}")
+        print("\n  * = provável segredo (pré-selecionado).")
+        hint = ",".join(str(c["index"]) for c in cands if c["secret"]) or "nenhuma"
+        while True:
+            answer = input(f"Selecionar quais? [Enter = pré-seleção ({hint}) | all | none | 1-4,7] ")
+            picked = parse_selection(answer, len(cands))
+            if picked is None:
+                picked = {c["index"] for c in cands if c["secret"]}
+            if any(p < 1 or p > len(cands) for p in picked):
+                print("  número fora da lista.")
+                continue
+            chosen = picked
+            break
+    return apply_import(path, chosen or set())
+
+
+def cmd_add(argv):
+    """kcenv add <arquivo> CHAVE  — o valor vem do stdin (nunca do argv)."""
+    if len(argv) != 3:
+        usage()
+    path, key = argv[1], argv[2]
+    value = sys.stdin.read().rstrip("\n")
+    if not value:
+        print("kcenv: valor vazio, nada gravado", file=sys.stderr)
+        return 1
+    kc_set(service_for(path), key, value)
+    prefix = "export " if is_shell(path) else ""
+    lines = open(path, encoding="utf-8").read().splitlines() if os.path.exists(path) else []
+    pat = re.compile(r"^\s*(?:#\s*)?export\s+" + re.escape(key) + r"=|^\s*" + re.escape(key) + r"=")
+    found, out = False, []
+    for line in lines:
+        if pat.match(line):
+            out.append(f"{prefix}{key}=")
+            found = True
+        else:
+            out.append(line)
+    if not found:
+        out.append(f"{prefix}{key}=")
+    with open(path, "w", encoding="utf-8") as f:
+        f.write("\n".join(out) + "\n")
+    print(f"{key} no Keychain; linha vazia em {path}")
+    return 0
+
+
+def cmd_list(argv):
+    if len(argv) != 2:
+        usage()
+    path = argv[1]
+    service = service_for(path)
+    for _, key, file_value in entries_for(path):
+        if not key:
+            continue
+        if file_value is None:
+            state = "dinâmico (ignorado)"
+        elif file_value:
+            state = "no arquivo"
+        else:
+            state = "no keychain" if kc_get(service, key) is not None else "vazio e fora do keychain"
+        print(f"{key:<32} {state}")
+    return 0
+
+
+def load_secrets(path):
+    service = service_for(path)
+    env = {}
+    missing = []
+    for _, key, file_value in entries_for(path):
+        if not key:
+            continue
+        if file_value is None:
+            continue  # valor dinâmico ($VAR, $(cmd)): o shell resolve
+        if file_value:
+            env[key] = file_value  # não migrado: valor continua no arquivo
+            continue
+        value = kc_get(service, key)
+        if value is None:
+            missing.append(key)
+        else:
+            env[key] = value
+    for key in missing:
+        print(f"kcenv: {key} está vazio no arquivo e não está no Keychain", file=sys.stderr)
+    return env, missing
+
+
+def cmd_export(argv):
+    if len(argv) != 2:
+        usage()
+    env, _ = load_secrets(argv[1])
+    for key, value in env.items():
+        print(f"export {key}={json.dumps(value)}")
+    return 0
+
+
+def cmd_run(argv):
+    if "--" not in argv or len(argv) < 4:
+        usage()
+    idx = argv.index("--")
+    path = argv[1]
+    command = argv[idx + 1:]
+    env, _ = load_secrets(path)
+    os.environ.update(env)
+    os.execvp(command[0], command)
+
+
+def usage():
+    print(__doc__.strip())
+    sys.exit(2)
+
+
+def main():
+    argv = sys.argv[1:]
+    if not argv:
+        usage()
+    cmd = argv[0]
+    table = {"import": cmd_import, "list": cmd_list, "export": cmd_export,
+             "run": cmd_run, "add": cmd_add}
+    if cmd not in table:
+        usage()
+    sys.exit(table[cmd](argv))
+
+
+if __name__ == "__main__":
+    main()

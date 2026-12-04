@@ -1,0 +1,24 @@
+---
+type: moc
+---
+# Areas
+
+Responsabilidades contínuas, sem fim: sistemas que você opera, saúde, finanças, carreira. Endpoints e runbooks de sistemas seus moram aqui.
+MOC só pra humanos; o Claude usa `_index.md`.
+
+## Notas
+- [[atualizar-python-go]] — como atualizar Python e Go no Mac via Homebrew
+- [[claudinho]] — menu de atalhos no terminal (sessões claude/agy/opencode, pastas, codeburn, cf-tunnel, kcenv)
+- [[kcenv]] — script que move segredos de .env pro Keychain e injeta no runtime
+- [[opencode-cli-config]] — settings da CLI do opencode em cli.json (desligar abas persistentes)
+- [[opencode-le-claude-md]] — como o opencode lê o CLAUDE.md global (instructions) e o AGENTS.md
+- [[opencode-web-chrome]] — abrir o opencode no Chrome ou no celular: pair, pair --remote (OpenTunnel), app mobile e senha fixa
+- [[opencode-plugin-crg-falha]] — erro "Plugin failed" do crg-plugin.ts no opencode e como resolver
+- [[redmi-ax5400]] — API local e reservas DHCP do roteador Redmi AX5400
+- [[session-recall]] — plugin que indexa as sessões e resume cada uma ao terminar (Sonnet 5.5)
+- [[ssh-keychain]] — regra e setup para todo token/passphrase de SSH ficar no Keychain do macOS
+- [[tunel-cloudflare]] — expor um app local por túnel temporário do Cloudflare (quick tunnel via Docker) pra abrir no celular
+- [[zsh-autocomplete]] — setup e troubleshooting do autocomplete do zsh
+
+## Links
+- Raiz: [[para-index]]

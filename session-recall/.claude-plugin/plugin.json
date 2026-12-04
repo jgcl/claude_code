@@ -1,0 +1,5 @@
+{
+  "name": "session-recall",
+  "version": "0.3.2",
+  "description": "Busca local (SQLite FTS5 + vetores opcionais) nas sessões do Claude Code, Codex e OpenCode e em notas .md. Ao fim de cada sessão indexa e resume com `claude -p` ou `opencode run`."
+}

@@ -1,0 +1,102 @@
+#!/usr/bin/env bash
+# cf-tunnel — sobe/derruba o túnel nomeado Cloudflare que serve o financeiro2.
+#
+# Uso:
+#   cf-tunnel up [porta]   # ajusta o ingress (hostname -> http://host.docker.internal:porta) e sobe o container
+#   cf-tunnel down         # remove o container
+#   cf-tunnel status       # container, túnel na API e teste HTTPS
+#
+# Credenciais: CLOUDFLARE_API_TOKEN / CLOUDFLARE_ACCOUNT_ID do ambiente ou do Keychain
+# (serviço kcenv:$HOME, gravado pelo kcenv). O token do túnel é puxado da API em runtime.
+#
+# shortcut: hostname/túnel/container fixos aqui; virar flags se precisar de outro túnel nomeado.
+set -euo pipefail
+
+DOMAIN=${DOMAIN:-dinheiro.joaogabriel.org}
+TUNNEL=${TUNNEL:-mac}
+CONTAINER=${CONTAINER:-cf-financeiro2-named}
+PORT=${PORT:-8080}
+API=https://api.cloudflare.com/client/v4
+
+die() { echo "cf-tunnel: $*" >&2; exit 1; }
+need() { command -v "$1" >/dev/null || die "falta '$1'"; }
+need curl; need docker; need jq
+
+keychain_get() { security find-generic-password -s "kcenv:$HOME" -a "$1" -w 2>/dev/null || true; }
+CLOUDFLARE_API_TOKEN=${CLOUDFLARE_API_TOKEN:-$(keychain_get CLOUDFLARE_API_TOKEN)}
+CLOUDFLARE_ACCOUNT_ID=${CLOUDFLARE_ACCOUNT_ID:-$(keychain_get CLOUDFLARE_ACCOUNT_ID)}
+[ -n "$CLOUDFLARE_API_TOKEN" ] || die "sem CLOUDFLARE_API_TOKEN (env ou Keychain)"
+[ -n "$CLOUDFLARE_ACCOUNT_ID" ] || die "sem CLOUDFLARE_ACCOUNT_ID (env ou Keychain)"
+
+api() { curl -sS -m 25 -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H 'Content-Type: application/json' "$@"; }
+
+tunnel_id() {
+  local id
+  id=$(api "$API/accounts/$CLOUDFLARE_ACCOUNT_ID/cfd_tunnel?is_deleted=false" |
+    jq -r --arg n "$TUNNEL" '.result[]? | select(.name==$n) | .id' | head -1)
+  [ -n "$id" ] || die "túnel '$TUNNEL' não existe na conta"
+  echo "$id"
+}
+
+ensure_ingress() {
+  local id=$1 port=$2 current
+  current=$(api "$API/accounts/$CLOUDFLARE_ACCOUNT_ID/cfd_tunnel/$id/configurations" |
+    jq -r --arg h "$DOMAIN" '.result.config.ingress[]? | select(.hostname==$h) | .service')
+  if [ "$current" = "http://host.docker.internal:$port" ]; then
+    echo "ingress ok: $DOMAIN -> http://host.docker.internal:$port"
+    return
+  fi
+  echo "ajustando ingress: $DOMAIN -> http://host.docker.internal:$port"
+  api -X PUT "$API/accounts/$CLOUDFLARE_ACCOUNT_ID/cfd_tunnel/$id/configurations" \
+    --data '{"config":{"ingress":[{"hostname":"'"$DOMAIN"'","service":"http://host.docker.internal:'"$port"'"},{"service":"http_status:404"}]}}' |
+    jq -e '.success' >/dev/null || die "falha no PUT do ingress"
+}
+
+cmd_up() {
+  [ $# -gt 0 ] && PORT=$1
+  local id token
+  id=$(tunnel_id)
+  ensure_ingress "$id" "$PORT"
+  token=$(api "$API/accounts/$CLOUDFLARE_ACCOUNT_ID/cfd_tunnel/$id/token" |
+    jq -r 'if type=="object" then .result else . end')
+  [ -n "$token" ] && [ "$token" != null ] || die "não consegui puxar o token do túnel"
+  docker rm -f "$CONTAINER" >/dev/null 2>&1 || true
+  docker run -d --name "$CONTAINER" \
+    -e TUNNEL_TOKEN="$token" \
+    --add-host host.docker.internal:host-gateway \
+    cloudflare/cloudflared:latest tunnel --no-autoupdate run >/dev/null
+  unset token
+  local ok=
+  for _ in $(seq 1 20); do
+    if docker logs "$CONTAINER" 2>&1 | grep -q 'Registered tunnel connection'; then ok=1; break; fi
+    sleep 1
+  done
+  [ -n "$ok" ] || { docker logs "$CONTAINER" 2>&1 | tail -10; die "túnel não conectou"; }
+  echo "túnel OK: https://$DOMAIN -> localhost:$PORT"
+}
+
+cmd_down() {
+  if docker rm -f "$CONTAINER" >/dev/null 2>&1; then echo "container removido"; else echo "container já não existia"; fi
+}
+
+cmd_status() {
+  local id code
+  id=$(tunnel_id)
+  if docker ps --filter "name=^${CONTAINER}$" --format '{{.Status}}' | grep -q .; then
+    echo "container: $(docker ps --filter "name=^${CONTAINER}$" --format '{{.Status}}')"
+  else
+    echo "container: parado"
+  fi
+  api "$API/accounts/$CLOUDFLARE_ACCOUNT_ID/cfd_tunnel/$id" | jq -r '"túnel: \(.result.name) \(.result.status)"'
+  code=$(curl -sS -m 20 -o /dev/null -w '%{http_code}' "https://$DOMAIN/" 2>/dev/null || true)
+  echo "https://$DOMAIN/ -> ${code:-sem resposta}"
+  code=$(curl -sS -m 20 -o /dev/null -w '%{http_code}' "https://$DOMAIN/healthz" 2>/dev/null || true)
+  echo "healthz -> ${code:-sem resposta}"
+}
+
+case "${1:-}" in
+  up) shift; cmd_up "$@" ;;
+  down) cmd_down ;;
+  status) cmd_status ;;
+  *) sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
+esac

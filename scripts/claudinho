@@ -1,0 +1,1019 @@
+#!/usr/bin/env python3
+"""claudinho: três colunas (sessões, pastas, atalhos), só com setas.
+
+Fonte (com backup do Dropbox): ~/Dropbox/claude_code/scripts/claudinho
+Instalado como symlink: ~/.local/bin/claudinho -> este arquivo.
+Setas: cima/baixo navegam, esquerda/direita trocam de coluna (ou voltam), Enter abre (Espaço abre sessão direto).
+Em tela pequena a logo some, as colunas laterais saem e os rodapés encurtam.
+Teste sem executar nada: CLAUDINHO_DRY=/tmp/log grava os comandos no arquivo.
+"""
+import curses, glob, json, locale, os, re, shlex, shutil, signal, sqlite3, subprocess, sys, termios, time, tty, unicodedata
+from contextlib import closing
+from pathlib import Path
+from urllib.parse import unquote, urlparse
+
+os.environ.setdefault("ESCDELAY", "25")      # Esc sem espera de 1s
+HOME = Path.home()
+START = os.getcwd()
+SHELL = os.environ.get("SHELL", "/bin/zsh")
+DRY = os.environ.get("CLAUDINHO_DRY")        # arquivo de log; liga o modo teste
+TERMINAL_DIR_FILE = os.environ.pop("CLAUDINHO_RETURN_FILE", None)
+N = 10                                       # sessões por ferramenta
+OC_DB = HOME / ".local/share/opencode/opencode.db"
+AGY_DB = HOME / ".gemini/antigravity-cli/conversation_summaries.db"
+CODEX_DIR = Path(os.environ.get("CODEX_HOME") or HOME / ".codex").expanduser().absolute()
+CODEX_DB = Path(os.environ.get("CODEX_SQLITE_HOME") or CODEX_DIR).expanduser().absolute() / "state_5.sqlite"
+CODEX_DEFAULT_MODEL = "Padrão do Codex"
+TOOL_LABELS = {"opencode": "open code"}
+# Rótulo (com a versão) -> id completo passado ao --model. Id completo, não alias: o rótulo não mente se o alias mudar.
+MODELS = {"Fable 5.2": "claude-fable-5-2", "Opus 5.5": "claude-opus-5-5",
+          "Sonnet 5.5": "claude-sonnet-5-5", "Haiku 5.5": "claude-haiku-5-5"}
+AGY_MODELS = {
+    "Gemini 4 Carbon":       {"low": "gemini-4-carbon-low", "medium": "gemini-4-carbon-medium", "high": "gemini-4-carbon-high"},
+    "Gemini 4 Argon":        {"low": "gemini-4-argon-low", "medium": "gemini-4-argon-medium", "high": "gemini-4-argon-high"},
+    "Gemini 4 Hydrogen":     {"low": "gemini-4-hydrogen-low", "medium": "gemini-4-hydrogen-medium",
+                              "high": "gemini-4-hydrogen-high", "xhigh": "gemini-4-hydrogen-xhigh"},
+    "Orchestrator (Carbon)": "gemini-pro-orchestrator",
+    "Orchestrator (Argon)":  "gemini-pro-orchestrator-argon",
+    "Gemini 3.8 Flash":      {"low": "gemini-3.8-flash-low", "medium": "gemini-3.8-flash-medium", "high": "gemini-3.8-flash-high"},
+    "Claude Sonnet 4.6":     "claude-sonnet-4-6",
+    "Claude Opus 4.6":       "claude-opus-4-6-thinking",
+    "GPT-OSS 120B":          "gpt-oss-120b-medium",
+}
+EFFORTS = ["low", "medium", "high", "xhigh", "max"]
+MODES = ["normal", "acceptEdits", "plan", "auto", "yolo"]
+MODE_FLAG = {"normal": "manual", "yolo": "bypassPermissions"}  # o resto é o nome real
+AGY_MODE_FLAG = {"acceptEdits": ["--mode", "accept-edits"], "plan": ["--mode", "plan"],
+                 "auto": ["--mode", "auto"], "yolo": ["--dangerously-skip-permissions"]}
+DEFAULTS = {"model": "Sonnet 5.5", "effort": "xhigh", "mode": "yolo",
+            "agy_model": "Gemini 4 Carbon", "agy_effort": "high"}  # já vêm pré-selecionados
+# Indexador (plugin session-recall). Sem SESSION_RECALL_NOTES_DIR o sync ignora as notas do vault.
+SR = HOME / "Dropbox/claude_code/session-recall/skills/session-recall/session_recall.py"
+SR_ENV = {"SESSION_RECALL_NOTES_DIR": str(HOME / "Dropbox/claude_code/second-brain"),
+          "SESSION_RECALL_SUMMARY_ENGINE": "opencode"}  # resumo via `opencode run` (sem crédito da Anthropic)
+ENTER = (10, 13, curses.KEY_ENTER)
+# Logo (figlet "standard"), some em terminal baixo pra não comer as listas.
+LOGO = [
+    "      _                 _ _       ",
+    "  ___| | __ _ _   _  __| (_)_ __ | |__   ___",
+    " / __| |/ _` | | | |/ _` | | '_ \\| '_ \\ / _ \\",
+    "| (__| | (_| | |_| | (_| | | | | | | | | (_) |",
+    " \\___|_|\\__,_|\\__,_|\\__,_|_|_| |_|_| |_|\\___/",
+]
+LOGO_W = max(len(l) for l in LOGO)
+LOGO_MIN_H = len(LOGO) + 15   # abaixo disso a logo comeria metade da tela
+LOGO_MIN_W = LOGO_W + 6       # abaixo disso ela sairia cortada
+CREDIT = "by João Laass"   # assinatura discreta embaixo da logo (não é fonte menor: é o texto apagado)
+FOOT = "↑↓ navegar · ←→ coluna · Enter abrir · Espaço direto · Esc sair"
+FOOT_MIN = "↑↓ · ←→ · Enter · Esc sair"
+
+# Paleta do tema dark do TUI do opencode (tokens primary/secondary/accent/textMuted/border).
+PALETTE = {"primary": "#fab283", "secondary": "#5c9cf5", "accent": "#9d7cd8",
+           "muted": "#808080", "border": "#484848", "bg": "#0a0a0a"}
+C = {}   # nome -> par de cor; vazio (ou sem a chave) = só atributos
+
+
+def c256(hexa):
+    """Índice xterm-256 mais próximo de uma cor #rrggbb."""
+    r, g, b = (int(hexa[n:n + 2], 16) for n in (1, 3, 5))
+    if max(r, g, b) - min(r, g, b) < 8:
+        return 232 + max(min(round((r - 8) / 10), 23), 0)   # rampa de cinzas
+    lvl = lambda v: max(min(round((v - 55) / 40), 5), 0)    # cubo 6x6x6
+    return 16 + 36 * lvl(r) + 6 * lvl(g) + lvl(b)
+
+
+def theme():
+    """Inicia os pares: logo, títulos, bordas, texto de apoio e a barra da seleção.
+    Terminal sem 256 cores (ou sem cor) devolve {} e `col()` cai nos atributos."""
+    if not curses.has_colors() or curses.COLORS < 256:
+        return {}
+    out = {}
+    try:
+        curses.start_color(); curses.use_default_colors()
+        pairs = [("logo", PALETTE["primary"], -1),
+                 ("primary", PALETTE["primary"], -1), ("secondary", PALETTE["secondary"], -1),
+                 ("muted", PALETTE["muted"], -1), ("border", PALETTE["border"], -1),
+                 ("sel", PALETTE["bg"], PALETTE["primary"])]
+        for n, (name, fg, bg) in enumerate(pairs, 1):
+            curses.init_pair(n, c256(fg), -1 if bg == -1 else c256(bg))
+            out[name] = curses.color_pair(n)
+    except curses.error:
+        return {}
+    return out
+
+
+def col(name):
+    """Cor do tema; sem a cor, o atributo que faz o mesmo papel."""
+    return C[name] if name in C else {"primary": curses.A_BOLD, "secondary": curses.A_UNDERLINE,
+                                      "muted": curses.A_DIM, "sel": curses.A_REVERSE}.get(name, 0)
+
+# Coluna "Pastas": (rótulo, caminho). Pra incluir outra fixa, é só somar uma linha.
+FOLDERS = [
+    ("projects",    HOME / "Downloads/projects"),
+    ("financeiro2", HOME / "Downloads/projects/financeiro2"),
+    ("claude_code", HOME / "Dropbox/claude_code"),
+]
+RECENT = HOME / ".local/state/claudinho-recent.json"   # pasta -> quando o claudinho foi iniciado lá
+TTL = 5 * 86400                                         # a pasta some 5 dias depois do último início nela
+
+
+def start_folders():
+    """Registra a pasta de início e devolve as registradas ainda válidas, a mais recente primeiro."""
+    try:
+        seen = json.loads(RECENT.read_text())
+    except (OSError, ValueError):
+        seen = {}
+    now = time.time()
+    seen[os.path.realpath(START)] = now
+    fixed = {os.path.realpath(p) for _, p in FOLDERS}
+    seen = {p: t for p, t in seen.items() if now - t < TTL and p not in fixed and os.path.isdir(p)}
+    if not DRY:
+        try:
+            RECENT.parent.mkdir(parents=True, exist_ok=True)
+            RECENT.write_text(json.dumps(seen))
+        except OSError:
+            pass
+    return [(os.path.basename(p) or p, Path(p)) for p, _ in sorted(seen.items(), key=lambda i: -i[1])]
+
+
+FOLDERS += start_folders()
+
+
+def short(p):
+    p, h = str(p), str(HOME)
+    return "~" + p[len(h):] if p == h or p.startswith(h + "/") else p
+
+
+
+# ---------- sessões ----------
+_CLAUDE_CACHE = {}                           # arquivo -> (mtime, dict | None)
+TMUX_HOST = "gabriel@192.168.31.147"          # mesmo servidor do comando dev
+TMUX_SSH = ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=2"]
+TMUX_TOOLS = {"OpenCode": "opencode", "Claude": "claude", "Codex": "codex"}
+
+
+def claude_sessions():
+    files = sorted(glob.glob(str(HOME / ".claude/projects/*/*.jsonl")), key=os.path.getmtime, reverse=True)[:N]
+    out = []
+    for f in files:
+        try:
+            ts = os.path.getmtime(f)
+        except OSError:
+            continue
+        hit = _CLAUDE_CACHE.get(f)
+        if hit and hit[0] == ts:
+            if hit[1]:
+                out.append(hit[1])
+            continue
+        cwd = title = first = None
+        try:
+            with open(f, errors="replace") as fh:
+                for line in fh:
+                    if cwd is None and '"cwd":"' in line:
+                        m = re.search(r'"cwd":"([^"]*)"', line)
+                        cwd = m.group(1) if m else None
+                    if '"type":"ai-title"' in line:
+                        try:
+                            title = json.loads(line).get("aiTitle") or title
+                        except ValueError:
+                            pass
+                    elif first is None and '"type":"user"' in line:
+                        try:
+                            d = json.loads(line)
+                            c = d["message"]["content"]
+                            if d.get("type") == "user" and isinstance(c, str) and not c.startswith("<"):
+                                first = c.replace("\n", " ")
+                        except (ValueError, KeyError, TypeError):
+                            pass
+        except OSError:
+            continue
+        item = (dict(tool="claude", id=Path(f).stem, dir=cwd, ts=ts,
+                     title=title or first or "(sem título)") if cwd else None)
+        _CLAUDE_CACHE[f] = (ts, item)
+        if item:
+            out.append(item)
+    return out
+
+
+def opencode_sessions():
+    if not OC_DB.exists():
+        return []
+    try:
+        con = sqlite3.connect(f"file:{OC_DB}?mode=ro", uri=True)
+        rows = con.execute(
+            "select id, directory, coalesce(title,''), time_updated/1000 from session_v2 "
+            "where parent_id is null and time_archived is null order by time_updated desc limit ?", (N,)).fetchall()
+        con.close()
+    except sqlite3.Error:
+        return []
+    return [dict(tool="opencode", id=i, dir=d, title=t or "(sem título)", ts=ts) for i, d, t, ts in rows]
+
+
+def agy_sessions():
+    if not AGY_DB.exists():
+        return []
+    try:
+        con = sqlite3.connect(f"file:{AGY_DB}?mode=ro", uri=True)
+        rows = con.execute(
+            "select conversation_id, workspace_uris, coalesce(nullif(title,''), preview), "
+            "unixepoch(last_modified_time) from conversation_summaries "
+            "where parent_conversation_id = '' and nesting_depth = 0 and step_count > 0 "
+            "order by unixepoch(last_modified_time) desc limit ?", (N,)).fetchall()
+        con.close()
+    except sqlite3.Error:
+        return []
+    out = []
+    for cid, uris, title, ts in rows:
+        try:
+            u = json.loads(uris or "[]")
+        except ValueError:
+            u = []
+        d = unquote(urlparse(u[0]).path) if u else ""
+        if d and ts is not None:
+            out.append(dict(tool="agy", id=cid, dir=d, ts=ts,
+                            title=" ".join((title or "").split()) or "(sem título)"))
+    return out
+
+
+def codex_sessions():
+    try:
+        with closing(sqlite3.connect(f"{CODEX_DB.as_uri()}?mode=ro", uri=True, timeout=0.2)) as con:
+            rows = con.execute(
+                "select id, cwd, title, updated_at from threads "
+                "where archived = 0 and cwd <> '' and source not like '%subagent%' "
+                "order by updated_at desc limit ?", (N,)).fetchall()
+    except (sqlite3.Error, ValueError):
+        return []
+    return [dict(tool="codex", id=i, dir=d, title=" ".join((t or "").split()) or "(sem título)", ts=ts)
+            for i, d, t, ts in rows]
+
+
+def load_sessions():
+    return sorted(claude_sessions() + opencode_sessions() + agy_sessions() + codex_sessions(),
+                  key=lambda s: s["ts"], reverse=True)
+
+
+def tmux_sessions():
+    entries = [dict(tool="tmux", id=None, title="Iniciar ferramenta")]
+    command = "tmux list-sessions -F '#{session_id} #{session_name}'"
+    try:
+        result = subprocess.run([*TMUX_SSH, "-T", TMUX_HOST, command], stdin=subprocess.DEVNULL,
+                                capture_output=True, text=True, errors="replace", timeout=3)
+    except (OSError, subprocess.TimeoutExpired):
+        result = None
+    if result is None or result.returncode not in (0, 1):
+        entries[0]["title"] += " (servidor indisponível)"
+        return entries
+    for line in result.stdout.splitlines():
+        target, _, name = line.partition(" ")
+        if re.fullmatch(r"\$\d+", target) and name:
+            entries.append(dict(tool="tmux", id=target, title=name))
+    return entries
+
+
+def label(s):
+    if s["tool"] == "tmux":
+        return f"tmux · {s['title']}"
+    tool = TOOL_LABELS.get(s["tool"], s["tool"])
+    return f"{tool:<9} {time.strftime('%d/%m %H:%M', time.localtime(s['ts']))}  {short(s['dir'])}  {s['title']}"
+
+
+# ---------- executar fora do curses ----------
+def pause():
+    """Espera Esc (ou Enter) para voltar ao menu."""
+    if DRY or not sys.stdin.isatty():
+        return
+    print("\nEsc para voltar ", end="", flush=True)
+    fd = sys.stdin.fileno()
+    old = termios.tcgetattr(fd)
+    try:
+        tty.setcbreak(fd)
+        while os.read(fd, 8)[:1] not in (b"\x1b", b"\n", b"\r"):
+            pass
+    finally:
+        termios.tcsetattr(fd, termios.TCSADRAIN, old)
+    print()
+
+
+def run(cmd, cwd=None, extra_env=None, stdin_text=None):
+    """Roda cmd (filho, não exec: ao sair volta pro menu). Erros pausam pra dar tempo de ler.
+    Se o programa morrer por Ctrl-C (sinal ou status 130), encerra o claudinho todo.
+    stdin_text: manda texto pelo stdin do filho (evita segredo em argv)."""
+    extra_env = extra_env or {}
+    if DRY:
+        env = "".join(f"{k}={v} " for k, v in extra_env.items())
+        with open(DRY, "a") as f:
+            f.write(f"cd {shlex.quote(os.fspath(cwd or START))} && {env}{' '.join(shlex.quote(c) for c in cmd)}\n")
+        return 0
+    if cwd and not os.path.isdir(cwd):
+        print(f"pasta não existe: {cwd}"); pause(); return 1
+    env = dict(os.environ, **extra_env)
+    if cwd:
+        # cwd muda o diretório do filho, mas não atualiza o PWD herdado.
+        env["PWD"] = os.path.realpath(cwd)
+    # handler (não SIG_IGN): o filho volta ao padrão e morre com Ctrl-C; o claudinho sobrevive
+    signal.signal(signal.SIGINT, lambda *a: None)
+    try:
+        rc = subprocess.run(cmd, cwd=cwd, env=env,
+                            input=stdin_text, text=bool(stdin_text)).returncode
+    except FileNotFoundError:
+        rc = None
+    finally:
+        signal.signal(signal.SIGINT, signal.default_int_handler)
+    if rc is None:
+        print(f"comando não encontrado: {cmd[0]}"); pause(); return 127
+    if rc in (-signal.SIGINT, 130):
+        raise KeyboardInterrupt                # sobe até o main e fecha tudo (interrompe também o upgrade)
+    return rc
+
+
+def open_terminal(path):
+    if DRY:
+        run([SHELL], path)
+        return
+    try:
+        if TERMINAL_DIR_FILE:
+            Path(TERMINAL_DIR_FILE).write_bytes(os.fsencode(path) + b"\0")
+            return
+        os.chdir(path)
+        os.environ["PWD"] = os.getcwd()
+        signal.signal(signal.SIGPIPE, signal.SIG_DFL)  # o Python ignora SIGPIPE; o shell precisa do padrão
+        os.execvp(SHELL, [SHELL])
+    except OSError as exc:
+        sys.exit(f"não foi possível abrir o terminal {SHELL} em {path}: {exc.strerror}")
+
+
+def outside(scr, fn):
+    curses.endwin()
+    if not DRY:                               # o endwin traz de volta a tela de antes do claudinho
+        print("\033[2J\033[H", end="", flush=True)
+    fn()                                      # se der Ctrl-C (KeyboardInterrupt), sobe sem voltar pro curses
+    scr.refresh()                             # volta pro curses; redesenho total no próximo loop
+
+
+# ---------- telas ----------
+def cw(c):
+    return 0 if unicodedata.category(c) in ("Mn", "Me", "Cf") else 2 if unicodedata.east_asian_width(c) in ("W", "F") else 1
+
+
+def cellw(s):
+    return sum(cw(c) for c in s)
+
+
+def clip(s, w):
+    """Corta `s` em `w` colunas visuais (emoji/CJK valem 2) e devolve (texto, largura)."""
+    out, used = [], 0
+    for c in s:
+        n = cw(c)
+        if used + n > w:
+            break
+        out.append(c); used += n
+    return "".join(out), used
+
+
+def put(scr, y, x, s, n, attr=0):
+    if n <= 0:
+        return
+    t = clip(s, n)[0]
+    try:
+        scr.addnstr(y, x, t, len(t), attr)
+    except curses.error:
+        pass
+
+
+def move(k, i, size):
+    """Setas dão a volta: do último desce pro primeiro e do primeiro sobe pro último."""
+    if not size:
+        return i
+    if k == curses.KEY_DOWN:
+        return (i + 1) % size
+    if k == curses.KEY_UP:
+        return (i - 1) % size
+    return i
+
+
+def logo(scr):
+    """Logo centralizada no topo, com a assinatura alinhada à direita dela.
+    Devolve a altura ocupada (0 quando a tela é baixa ou estreita demais)."""
+    h, w = scr.getmaxyx()
+    if h < LOGO_MIN_H or w < LOGO_MIN_W:
+        return 0
+    x0 = max((w - LOGO_W) // 2, 1)
+    for n, line in enumerate(LOGO):
+        put(scr, n, x0, line, w - 2, C.get("logo", 0) | curses.A_BOLD)
+    put(scr, len(LOGO), x0 + max(LOGO_W - len(CREDIT), 0), CREDIT, len(CREDIT), col("muted"))
+    return len(LOGO) + 1
+
+
+def banner():
+    """Mesma logo, assinatura e cores do curses, nas telas fora dele (ANSI)."""
+    w = shutil.get_terminal_size().columns
+    if w < LOGO_MIN_W:                           # igual ao curses: sem espaço, sem logo
+        return
+    x0 = max((w - LOGO_W) // 2, 1)
+    cor = muted = reset = ""
+    if sys.stdout.isatty():
+        cor, muted, reset = (f"\x1b[1;38;5;{c256(PALETTE['primary'])}m",
+                             f"\x1b[38;5;{c256(PALETTE['muted'])}m", "\x1b[0m")
+    print("\n" + "".join(f"{' ' * x0}{cor}{l}{reset}\n" for l in LOGO) +
+          " " * (x0 + max(LOGO_W - len(CREDIT), 0)) + f"{muted}{CREDIT}{reset}\n")
+
+
+def pick(scr, title, options, sub="", start=None, desc=None):
+    """Lista de opções (com `desc[opção]` ao lado, se houver); o cursor começa em `start`.
+    Enter escolhe; seta esquerda ou Esc volta (None). A lista rola se não couber."""
+    i, top = (options.index(start) if start in options else 0), 0
+    desc = desc or {}
+    pad = max(len(o) for o in options)
+    while True:
+        scr.erase(); h, w = scr.getmaxyx()
+        lh = logo(scr)
+        vis = max(h - 4 - lh, 1)                 # título, sub e rodapé fora da conta
+        top = scroll(top, i, vis)
+        put(scr, lh, 1, title, w - 2, curses.A_BOLD | col("primary"))
+        put(scr, lh + 1, 1, sub, w - 2, col("muted"))
+        for n in range(vis):
+            j = top + n
+            if j < len(options):
+                d = f"  {desc[options[j]]}" if options[j] in desc else ""
+                put(scr, lh + 3 + n, 2, "  " + options[j].ljust(pad) + d, w - 3,
+                    col("sel") if j == i else 0)
+        foot = "↑↓ navegar · Enter escolher · Esc ou ← voltar"
+        put(scr, h - 1, 1, foot if w - 2 >= len(foot) else "↑↓ · Enter · Esc", w - 2, col("muted"))
+        k = scr.getch()
+        if k in ENTER:
+            return options[i]
+        if k in (curses.KEY_LEFT, 27):
+            return None
+        i = move(k, i, len(options))
+
+
+def wizard(scr, base, stages):
+    """Etapas (título, opções, padrão[, descrições]) em sequência. Esc/← volta UMA etapa (a escolha
+    anterior fica marcada); na 1ª etapa devolve None. No fim devolve a lista de escolhas."""
+    chosen, i = [None] * len(stages), 0
+    while i < len(stages):
+        title, options, default, *desc = stages[i]
+        so_far = " · ".join(chosen[:i])
+        r = pick(scr, title, options, base + (f"   [{so_far}]" if so_far else ""), chosen[i] or default, *desc)
+        if r is None:
+            if i == 0:
+                return None
+            i -= 1
+        else:
+            chosen[i] = r
+            i += 1
+    return chosen
+
+
+def ask(scr, title, label, default="", secret=False, sub=""):
+    """Campo de texto (UTF-8). Enter confirma (vazio usa o default), Esc/← volta (None)."""
+    buf = ""
+    read_key = getattr(scr, "get_wch", None) or scr.getch
+    while True:
+        scr.erase(); h, w = scr.getmaxyx()
+        lh = logo(scr)
+        put(scr, lh, 1, title, w - 2, curses.A_BOLD | col("primary"))
+        put(scr, lh + 1, 1, sub, w - 2, col("muted"))
+        put(scr, lh + 3, 1, label, w - 2, col("secondary"))
+        shown = "*" * len(buf) if secret else buf
+        put(scr, lh + 4, 2, "> " + shown[-max(w - 6, 1):], w - 3)
+        if default:
+            put(scr, lh + 5, 2, f"Enter = {default}", w - 3, col("muted"))
+        foot = "Enter confirmar · Esc voltar"
+        put(scr, h - 1, 1, foot if w - 2 >= len(foot) else "Enter · Esc", w - 2, col("muted"))
+        try:
+            k = read_key()
+        except curses.error:
+            continue
+        if k in ("\n", "\r", *ENTER):
+            return buf or default
+        if k in ("\x1b", curses.KEY_LEFT, 27):
+            return None
+        if k in ("\x7f", "\b", curses.KEY_BACKSPACE, 8, 127):
+            buf = buf[:-1]
+        elif k in ("\x15", 21):                # Ctrl-U limpa
+            buf = ""
+        elif isinstance(k, str) and k.isprintable():
+            buf += k
+        elif isinstance(k, int) and 32 <= k < 127:
+            buf += chr(k)
+
+
+def multipick(scr, title, options, checked=(), sub=""):
+    """Lista com marcação: espaço alterna, `a` marca/desmarca tudo, Enter aplica (índices),
+    Esc/← volta (None)."""
+    sel, i, top = set(checked), 0, 0
+    while True:
+        scr.erase(); h, w = scr.getmaxyx()
+        lh = logo(scr)
+        vis = max(h - 4 - lh, 1)
+        top = scroll(top, i, vis)
+        put(scr, lh, 1, title, w - 2, curses.A_BOLD | col("primary"))
+        put(scr, lh + 1, 1, sub, w - 2, col("muted"))
+        for n in range(vis):
+            j = top + n
+            if j < len(options):
+                text = ("[x] " if j in sel else "[ ] ") + options[j]
+                put(scr, lh + 3 + n, 2, text, w - 3, col("sel") if j == i else 0)
+        foot = "espaço marca · a todos · Enter aplicar · Esc voltar"
+        put(scr, h - 1, 1, foot if w - 2 >= len(foot) else "espaço · a · Enter · Esc", w - 2, col("muted"))
+        k = scr.getch()
+        if k in ENTER:
+            return sorted(sel)
+        if k in (curses.KEY_LEFT, 27):
+            return None
+        if k == ord(" "):
+            sel.symmetric_difference_update({i})
+        elif k == ord("a"):
+            sel = set() if len(sel) == len(options) else set(range(len(options)))
+        else:
+            i = move(k, i, len(options))
+
+
+CLAUDE_STAGES = [("Modelo", list(MODELS), DEFAULTS["model"]),
+                 ("Effort", EFFORTS, DEFAULTS["effort"]),
+                 ("Modo", MODES, DEFAULTS["mode"])]
+# ponytail: o TUI do opencode não tem --model/--effort (e a config por env não é lida): só --auto (yolo)
+OPENCODE_STAGES = [("Modo", ["normal", "yolo"], DEFAULTS["mode"])]
+
+
+def codex_models():
+    try:
+        catalog = json.loads((CODEX_DIR / "models_cache.json").read_text())
+    except (OSError, ValueError):
+        catalog = None
+    if not isinstance(catalog, dict) or not isinstance(catalog.get("models"), list):
+        try:
+            catalog = json.loads(subprocess.check_output(
+                ["codex", "debug", "models", "--bundled"], stderr=subprocess.DEVNULL, timeout=2))
+        except (OSError, ValueError, subprocess.SubprocessError):
+            return []
+    if not isinstance(catalog, dict) or not isinstance(catalog.get("models"), list):
+        return []
+    return [m["slug"] for m in catalog.get("models", [])
+            if isinstance(m, dict) and m.get("visibility") == "list"
+            and isinstance(m.get("slug"), str) and m["slug"]]
+
+
+def codex_wizard(scr, base):
+    models = [CODEX_DEFAULT_MODEL] + codex_models()
+    default = "gpt-6.2-sol" if "gpt-6.2-sol" in models else CODEX_DEFAULT_MODEL
+    return wizard(scr, base, [("Modelo", models, default),
+                              ("Modo", ["normal", "yolo"], "yolo",
+                               {"yolo": "sem aprovações e sem sandbox"})])
+
+
+def agy_wizard(scr, base):
+    """Modelo -> Effort (só se o modelo tiver variantes) -> Modo; Esc/← volta uma etapa."""
+    model, effort, mode, step = DEFAULTS["agy_model"], DEFAULTS["agy_effort"], DEFAULTS["mode"], 0
+    while True:
+        spec = AGY_MODELS[model]
+        has_effort = isinstance(spec, dict)
+        if step == 0:
+            r = pick(scr, "Modelo", list(AGY_MODELS), base, model)
+            if r is None:
+                return None
+            model, step = r, 1
+        elif step == 1 and has_effort:
+            effs = list(spec)
+            r = pick(scr, "Effort", effs, f"{base}   [{model}]", effort if effort in spec else effs[-1])
+            if r is None:
+                step = 0
+            else:
+                effort, step = r, 2
+        else:
+            tag = f"{model} · {effort}" if has_effort else model
+            r = pick(scr, "Modo", MODES, f"{base}   [{tag}]", mode)
+            if r is None:
+                step = 1 if has_effort else 0
+            else:
+                return (spec[effort] if has_effort else spec), r
+
+
+def claude_cmd(r, resume=None):
+    model, effort, mode = r
+    return (["claude"] + (["--resume", resume] if resume else []) +
+            ["--model", MODELS[model], "--effort", effort, "--permission-mode", MODE_FLAG.get(mode, mode)])
+
+
+def agy_cmd(r, conv=None):
+    model_id, mode = r
+    return ["agy"] + (["--conversation", conv] if conv else []) + ["--model", model_id] + AGY_MODE_FLAG.get(mode, [])
+
+
+def opencode_cmd(r, session=None):
+    return ["opencode"] + (["-s", session] if session else []) + (["--auto"] if r[0] == "yolo" else [])
+
+
+def codex_cmd(r, session=None):
+    model, mode = r
+    cmd = ["codex"] + (["resume", session] if session else [])
+    if model != CODEX_DEFAULT_MODEL:
+        cmd += ["--model", model]
+    if mode == "yolo":
+        cmd.append("--dangerously-bypass-approvals-and-sandbox")
+    return cmd
+
+
+def default_session_cmd(s):
+    if s["tool"] == "claude":
+        return claude_cmd((DEFAULTS["model"], DEFAULTS["effort"], DEFAULTS["mode"]), s["id"])
+    if s["tool"] == "agy":
+        spec = AGY_MODELS[DEFAULTS["agy_model"]]
+        return agy_cmd((spec[DEFAULTS["agy_effort"]] if isinstance(spec, dict) else spec, DEFAULTS["mode"]), s["id"])
+    if s["tool"] == "codex":
+        return codex_cmd((CODEX_DEFAULT_MODEL, "normal"), s["id"])
+    return opencode_cmd((DEFAULTS["mode"],), s["id"])
+
+
+def open_tmux(scr, target):
+    if target is None:
+        choice = pick(scr, "Iniciar via tmux", list(TMUX_TOOLS), sub="Pasta pessoal no servidor do dev")
+        if choice is None:
+            return
+        command = f'''tool={TMUX_TOOLS[choice]}
+PATH="$HOME/.local/bin:$HOME/.opencode/bin:$PATH"
+if ! command -v "$tool" >/dev/null; then
+    printf 'comando não encontrado no servidor: %s\n' "$tool" >&2
+    exit 127
+fi
+stamp=$(date +%Y-%m-%d-%H-%M-%S) || exit
+exec tmux new-session -s "$tool-$stamp-$$" -c "$HOME" -e "PATH=$PATH" "$tool"
+'''
+    else:
+        command = shlex.join(["exec", "tmux", "attach-session", "-t", target])
+
+    def go():
+        if run([*TMUX_SSH, "-t", TMUX_HOST, command]):
+            pause()
+    outside(scr, go)
+
+
+def open_session(scr, s, fast=False):
+    if s["tool"] == "tmux":
+        return open_tmux(scr, s["id"])
+    if fast:
+        return outside(scr, lambda: run(default_session_cmd(s), s["dir"]))
+    tool = TOOL_LABELS.get(s["tool"], s["tool"])
+    sub = f"{tool} · {s['title']}"
+    if s["tool"] == "claude":
+        r = wizard(scr, sub, CLAUDE_STAGES)
+        cmd = claude_cmd(r, s["id"]) if r else None
+    elif s["tool"] == "agy":
+        r = agy_wizard(scr, sub)
+        cmd = agy_cmd(r, s["id"]) if r else None
+    elif s["tool"] == "codex":
+        r = codex_wizard(scr, sub)
+        cmd = codex_cmd(r, s["id"]) if r else None
+    else:
+        r = wizard(scr, sub, OPENCODE_STAGES)
+        cmd = opencode_cmd(r, s["id"]) if r else None
+    if cmd:
+        outside(scr, lambda: run(cmd, s["dir"]))
+
+
+def open_folder(scr, path):
+    """Pergunta como abrir a pasta: terminal, claude code, agy, open code ou codex.
+    Devolve a pasta ao escolher terminal, para abrir o shell após encerrar o curses.
+    Esc volta um passo: das etapas da ferramenta para esta pergunta, e daqui pro menu inicial."""
+    base = f"pasta · {short(path)}"
+    tool = "codex"                            # padrão; vira a última escolha se o usuário voltar
+    while True:
+        r = wizard(scr, base, [("Abrir em", ["codex", "terminal", "claude code", "agy", "open code"], tool)])
+        if not r:
+            return
+        tool = r[0]
+        if tool == "terminal":
+            return path
+        sub = f"{base} · {tool}"
+        if tool == "claude code":
+            r = wizard(scr, sub, CLAUDE_STAGES)
+            cmd = claude_cmd(r) if r else None
+        elif tool == "agy":
+            r = agy_wizard(scr, sub)
+            cmd = agy_cmd(r) if r else None
+        elif tool == "codex":
+            r = codex_wizard(scr, sub)
+            cmd = codex_cmd(r) if r else None
+        else:
+            r = wizard(scr, sub, OPENCODE_STAGES)
+            cmd = opencode_cmd(r) if r else None
+        if cmd:
+            return outside(scr, lambda: run(cmd, str(path)))
+
+
+def upgrade():
+    """Em sequência; se um falhar, segue pro próximo."""
+    banner()
+    for c in (["brew", "upgrade"], ["brew", "cleanup"], ["claude", "upgrade"], ["opencode", "upgrade"]):
+        print("\n==> " + " ".join(c)); run(c)
+    pause()
+
+
+def reload(scr):
+    if DRY:
+        return run(["reload"])
+    curses.endwin()
+    if TERMINAL_DIR_FILE:
+        os.environ["CLAUDINHO_RETURN_FILE"] = TERMINAL_DIR_FILE
+    os.execv(sys.executable, [sys.executable] + sys.argv)   # relê o script e as listas
+
+
+CAFFEINATE = {
+    "-ims": "Mac não dorme; a tela ainda pode apagar",
+    "-dims": "idem, e a tela não apaga",
+}
+
+
+def caffeinate(flag):
+    """caffeinate <flag> enquanto o Mac não dorme. Esc cancela e volta ao menu; Ctrl-C fecha o claudinho.
+    O filho é morto à mão porque, ao contrário de run(), aqui o claudinho fica lendo o teclado."""
+    banner()
+    print(f"caffeinate {flag} ativo. Esc para voltar ao menu, Ctrl-C para sair do claudinho.")
+    if DRY or not sys.stdin.isatty():
+        return run(["caffeinate", flag])
+    try:
+        child = subprocess.Popen(["caffeinate", flag])
+    except FileNotFoundError:
+        print("comando não encontrado: caffeinate"); pause(); return
+    fd = sys.stdin.fileno()
+    old = termios.tcgetattr(fd)
+    try:
+        tty.setcbreak(fd)
+        while child.poll() is None and os.read(fd, 8)[:1] != b"\x1b":
+            pass
+    finally:                                  # Ctrl-C: o filho morre junto (mesmo grupo) e o KeyboardInterrupt sobe
+        termios.tcsetattr(fd, termios.TCSADRAIN, old)
+        if child.poll() is None:
+            child.terminate()
+        child.wait()
+
+
+def caffeinate_menu(scr):
+    """Submenu do caffeinate: -ims ou -dims. Esc volta pro menu inicial."""
+    sub = wizard(scr, "caffeinate · não dormir", [("Flags", list(CAFFEINATE), "-ims", CAFFEINATE)])
+    if sub:
+        outside(scr, lambda: caffeinate(sub[0]))
+
+
+INDEXADOR = {  # a opção é o próprio argumento passado ao session_recall.py
+    "sync": "indexa o que mudou (sem resumo nem vetores)",
+    "sync --embed": "indexa e gera vetores de título e resumo (1ª vez baixa o modelo)",
+    "summarize --all": "só mostra o plano e o custo do resumo das sessões sem resumo",
+    "summarize --all --yes": "resume as sessões sem resumo (1 chamada ao modelo por sessão, gasta créditos do OpenRouter)",
+    "stats": "docs, resumos e vetores por fonte",
+}
+
+
+def indexador(scr):
+    """Submenu do indexador. Esc volta pro menu inicial."""
+    sub = wizard(scr, "indexador de sessões (session-recall)", [("Indexador", list(INDEXADOR), "sync", INDEXADOR)])
+    if sub:
+        def go():
+            banner()
+            print(f"==> session_recall.py {sub[0]}")
+            run(["python3", str(SR), *sub[0].split()], extra_env=SR_ENV)
+            pause()
+        outside(scr, go)
+
+
+REMOTO = {
+    "ativar": "liga o acesso remoto (OpenTunnel) e mostra o link de pareamento; expõe o servidor na internet",
+    "desativar": "desliga o acesso remoto",
+}
+
+
+def opencode_remoto(scr):
+    """Liga/desliga o modo remoto do opencode (acesso pela internet via OpenTunnel). Esc volta."""
+    sub = wizard(scr, "open code · modo remoto", [("Modo remoto", list(REMOTO), "ativar", REMOTO)])
+    if not sub:
+        return
+    ativar = sub[0] == "ativar"
+
+    def go():
+        banner()
+        if ativar:
+            print("==> opencode pair --remote --yes")
+            run(["opencode", "pair", "--remote", "--yes"])
+        else:
+            print("==> opencode service set remote false")
+            run(["opencode", "service", "set", "remote", "false"])
+            run(["opencode", "service", "start"])
+        pause()
+    outside(scr, go)
+
+
+def kcenv_arquivo(scr, titulo):
+    """Pede o arquivo (.env, ~/.zshrc…). O caminho define o serviço no Keychain."""
+    path = ask(scr, titulo, "Arquivo (.env, ~/.zshrc…)", str(Path(START) / ".env"),
+               sub="caminho do arquivo onde a env será gravada")
+    return os.path.expanduser(path) if path else None
+
+
+def kcenv_criar(scr):
+    path = kcenv_arquivo(scr, "kcenv · criar env")
+    if not path:
+        return
+    key = ""
+    while not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", key):
+        key = ask(scr, "kcenv · criar env", "Nome da variável (letras, números, _)", sub=short(path))
+        if not key:
+            return
+    value = ask(scr, "kcenv · criar env", f"Valor de {key}", secret=True, sub=short(path))
+    if not value:
+        return
+
+    def go():
+        banner()
+        print(f"==> kcenv add {short(path)} {key}")
+        run(["kcenv", "add", path, key], stdin_text=value + "\n")
+        pause()
+    outside(scr, go)
+
+
+def kcenv_migrar(scr):
+    path = kcenv_arquivo(scr, "kcenv · migrar")
+    if not path:
+        return
+    if not os.path.isfile(path):
+        outside(scr, lambda: (print(f"arquivo não existe: {path}"), pause()))
+        return
+    p = subprocess.run(["kcenv", "import", path, "--json"], capture_output=True, text=True)
+    try:
+        cands = json.loads(p.stdout or "[]")
+    except ValueError:
+        cands = []
+    if not cands:
+        outside(scr, lambda: (print("nada para migrar neste arquivo."), pause()))
+        return
+    labels = [f"{c['key']:<30} {c['chars']} chars"
+              f"{', comentada' if c['commented'] else ''}"
+              f"{', já no keychain' if c['existing'] else ''}" for c in cands]
+    chosen = multipick(scr, f"kcenv · migrar · {short(path)}", labels,
+                       [n for n, c in enumerate(cands) if c["secret"]])
+    if not chosen:
+        return
+    idx = ",".join(str(cands[n]["index"]) for n in chosen)
+
+    def go():
+        banner()
+        print(f"==> kcenv import {short(path)} --only {idx}")
+        run(["kcenv", "import", path, "--only", idx])
+        pause()
+    outside(scr, go)
+
+
+def kcenv(scr):
+    """Submenu do kcenv: criar uma env nova no Keychain ou migrar um arquivo existente."""
+    r = pick(scr, "kcenv · segredos no Keychain", ["criar env", "migrar arquivo"],
+             sub="os valores vão pro Keychain; o arquivo fica sem eles")
+    if r == "criar env":
+        kcenv_criar(scr)
+    elif r == "migrar arquivo":
+        kcenv_migrar(scr)
+
+
+TUNEL = {
+    "status": "container, túnel na API e teste HTTPS (dinheiro.joaogabriel.org)",
+    "up": "ajusta o ingress (porta 8080) e sobe o container Docker",
+    "down": "remove o container do túnel",
+}
+
+
+def cf_tunnel(scr):
+    """Submenu do cf-tunnel (túnel Cloudflare do financeiro2). Esc volta."""
+    sub = wizard(scr, "cf-tunnel · túnel Cloudflare (financeiro2)", [("Ação", list(TUNEL), "status", TUNEL)])
+    if sub:
+        def go():
+            banner()
+            print(f"==> cf-tunnel {sub[0]}")
+            run(["cf-tunnel", sub[0]])
+            pause()
+        outside(scr, go)
+
+
+# Coluna "Atalhos": (rótulo, ação). A ação recebe a tela; devolver "sair" encerra.
+SHORTCUTS = [
+    ("codeburn",        lambda scr: outside(scr, lambda: run(["codeburn", "report"]))),
+    ("kcenv",           kcenv),
+    ("indexador",       indexador),
+    ("upgrade",         lambda scr: outside(scr, upgrade)),
+    ("cf-tunnel",       cf_tunnel),
+    ("open code remoto", opencode_remoto),
+    ("caffeinate",      caffeinate_menu),
+    ("reload",          reload),
+    ("sair",            lambda scr: "sair"),
+]
+
+
+def scroll(top, sel, vis):
+    return sel if sel < top else sel - vis + 1 if sel >= top + vis else top
+
+
+def fit(w, cols):
+    """Largura de cada coluna numa tela de `w`. As laterais valem o próprio rótulo mais folga e a
+    1ª (sessões) fica com o resto. Se não sobrar espaço, as laterais saem (None), da direita pra
+    esquerda; no limite fica só a 1ª."""
+    need = [max(cellw(t), *(cellw(l) for l in ls), 0) + 4 for t, ls in cols]
+    keep = list(range(len(cols)))
+    while len(keep) > 1 and w - sum(need[i] for i in keep[1:]) - (len(keep) - 1) < 16:
+        keep.pop()
+    fixed = {i: need[i] for i in keep[1:]}
+    return [max(w - sum(fixed.values()) - (len(keep) - 1), 10) if i == 0 else fixed.get(i)
+            for i in range(len(cols))], keep
+
+
+def column(scr, x, width, title, labels, active, sel, top, vis, lh=0):
+    put(scr, lh, x + 1, title, width - 1, curses.A_BOLD | col("primary"))
+    if not labels:
+        put(scr, lh + 2, x + 1, "(vazio)", width - 1, col("muted"))
+    for n in range(vis):
+        j = top + n
+        if j < len(labels):
+            text, used = clip(" " + labels[j], width)
+            if j == sel and active:                  # barra cheia na coluna ativa
+                put(scr, lh + 2 + n, x, text + " " * (width - used), width, col("sel"))
+            elif j == sel:                           # nas outras, só o texto muda de cor
+                put(scr, lh + 2 + n, x, text, width, col("secondary"))
+            else:
+                put(scr, lh + 2 + n, x, text, width)
+
+
+def draw(scr, cols, pane, idx, top):
+    """cols = [(título, rótulos)] das 3 colunas; a 1ª (sessões) pega o espaço que sobra.
+    Colunas que não cabem na largura ficam de fora."""
+    scr.erase(); h, w = scr.getmaxyx()
+    lh = logo(scr)
+    vis = max(h - 3 - lh, 1)
+    widths, shown = fit(w, cols)
+    x = 0
+    for p, (title, labels) in enumerate(cols):
+        if widths[p] is None:                    # não cabe nesta largura
+            continue
+        top[p] = scroll(top[p], idx[p], vis)
+        column(scr, x, widths[p], title, labels, p == pane, idx[p], top[p], vis, lh)
+        x += widths[p]
+        if p != shown[-1]:
+            for y in range(lh, h - 1):
+                put(scr, y, x, "│", 1, col("border"))
+            x += 1
+    put(scr, h - 1, 1, FOOT if w - 2 >= len(FOOT) else FOOT_MIN, w - 2, col("muted"))
+
+
+def main(scr):
+    global C
+    C = theme()
+    curses.curs_set(0); scr.keypad(True)
+    pane, idx, top = 0, [0, 0, 0], [0, 0, 0]
+    while True:
+        sessions = tmux_sessions() + load_sessions()   # relido a cada volta ao menu
+        idx[0] = min(idx[0], max(len(sessions) - 1, 0))
+        cols = [("Sessões", [label(s) for s in sessions]),
+                ("Pastas", [n for n, _ in FOLDERS]),
+                ("Atalhos", [n for n, _ in SHORTCUTS])]
+        sizes = [len(ls) for _, ls in cols]
+        if not sizes[pane] and any(sizes):   # coluna do cursor vazia (ex.: sem sessões)
+            pane = min((p for p, s in enumerate(sizes) if s), key=lambda p: (abs(p - pane), p))
+        while True:
+            # colunas visíveis nesta largura (a navegação ignora as que saíram)
+            nav = [p for p in fit(scr.getmaxyx()[1], cols)[1] if sizes[p]]
+            if pane not in nav and nav:          # a coluna do cursor saiu da tela: vai pra mais perto
+                pane = min(nav, key=lambda p: (abs(p - pane), p))
+            draw(scr, cols, pane, idx, top)
+            k = scr.getch()
+            if k in (curses.KEY_LEFT, curses.KEY_RIGHT) and pane in nav:
+                j = nav.index(pane) + (1 if k == curses.KEY_RIGHT else -1)
+                if 0 <= j < len(nav):
+                    pane = nav[j]
+            elif k in (curses.KEY_UP, curses.KEY_DOWN):
+                idx[pane] = move(k, idx[pane], sizes[pane])
+            elif k == ord(" ") and pane == 0 and sessions:
+                open_session(scr, sessions[idx[0]], fast=True)
+                break
+            elif k in ENTER:
+                if pane == 0:
+                    open_session(scr, sessions[idx[0]])
+                elif pane == 1:
+                    folder = open_folder(scr, FOLDERS[idx[1]][1])
+                    if folder is not None:
+                        return folder
+                elif SHORTCUTS[idx[2]][1](scr) == "sair":
+                    return
+                break                        # volta pro menu inicial (relê as listas)
+            elif k == 27:                    # Esc na tela inicial fecha o claudinho
+                return
+
+
+if __name__ == "__main__":
+    locale.setlocale(locale.LC_ALL, "")
+    try:
+        folder = curses.wrapper(main)
+    except KeyboardInterrupt:
+        folder = None
+    if folder is not None:
+        if not DRY and sys.stdout.isatty():
+            print("\033[2J\033[H", end="", flush=True)
+        open_terminal(folder)
+    elif sys.stdout.isatty():                  # limpa a tela e o scrollback ao sair (como o `clear` do macOS)
+        print("\033[H\033[2J\033[3J", end="", flush=True)

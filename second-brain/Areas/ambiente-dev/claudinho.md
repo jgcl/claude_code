@@ -1,0 +1,76 @@
+---
+title: claudinho, menu de atalhos no terminal
+aliases: [claudinho, launcher, menu de atalhos]
+tags: [claudinho, script, terminal, claude-code, agy, opencode, codeburn, cf-tunnel, python, curses]
+status: active
+created: 2026-11-12
+updated: 2026-11-18
+---
+# claudinho
+
+Script de terminal com tela de três colunas (sessões, pastas e atalhos), navegada com as setas. Basta digitar `claudinho`. Foi escrito primeiro em bash (menu numerado) e reescrito em Python com `curses` no mesmo dia, para ter setas e colunas sem gambiarra de escape ANSI.
+
+## Onde fica e backup
+- Fonte (única cópia real): `~/Dropbox/claude_code/scripts/claudinho` (arquivo Python, sem extensão). O backup é o próprio Dropbox (sincronização e histórico de versões).
+- `~/.local/bin/claudinho` é um symlink para a fonte (`~/.local/bin` já está no PATH). Se o symlink sumir: `ln -sfn ~/Dropbox/claude_code/scripts/claudinho ~/.local/bin/claudinho`.
+- O `~/.zshrc` carrega `~/Dropbox/claude_code/scripts/claudinho.zsh`. A função `claudinho` recebe a pasta selecionada após o menu encerrar e muda o diretório do zsh atual com `cd`.
+- Dependências: `python3` (`curses`, `sqlite3`, `unicodedata` e `urllib.parse` da biblioteca padrão), mais `codeburn`, `claude`, `agy`, `opencode`, `kcenv` e `cf-tunnel`. Não usa fzf, gum nem jq.
+
+## Tela e navegação
+- Coluna esquerda: **Sessões**. As 10 últimas do Claude Code, as 10 últimas do `agy` e as 10 últimas do `opencode`, juntas e ordenadas por data, cada linha com ferramenta, data, pasta e título.
+- Coluna do meio: **Pastas**. `projects`, `financeiro2` e `claude_code` (fixas), e embaixo as pastas de onde o claudinho foi iniciado nos últimos 5 dias.
+- Coluna direita: **Atalhos**. `codeburn`, `kcenv`, `indexador`, `upgrade`, `cf-tunnel`, `opencode remoto`, `caffeinate`, `reload`, `sair`.
+- Visual e telas pequenas: logo ASCII laranja (`#fab283`) centralizada no topo com assinatura `by João Laass`, paleta dark do `opencode` (`#fab283` / `#5c9cf5` / `#808080` / `#484848`, com fallback para atributos em terminais sem 256 cores). Abaixo de 20 linhas ou 52 colunas a logo some; se faltar largura, `fit()` descarta colunas da direita para a esquerda e os rodapés encurtam. O corte de texto (`clip`/`cellw` via `unicodedata`) respeita largura visual de 2 colunas (emoji/CJK) para não vazar sobre `│`.
+- Setas cima e baixo navegam dentro da coluna (com wrap-around). Seta direita e esquerda trocam de coluna. `Enter` abre o item. Na coluna **Sessões**, `Espaço` abre a sessão direto nos padrões (`DEFAULTS`), sem passar pelas etapas do wizard (2026-11-18). `Esc` fecha o claudinho na tela inicial (2026-11-13).
+- Depois das telas de escolha e dos programas abertos pelo menu, o claudinho volta ao menu inicial. Ao escolher `terminal`, o claudinho encerra e o zsh atual entra na pasta escolhida. As listas de sessões são relidas a cada volta; os `.jsonl` do Claude Code usam cache em memória por `(arquivo, mtime)` (`_CLAUDE_CACHE`) para não reler sessões grandes intocadas.
+- Antes de cada tela de programa (`codeburn`, `kcenv`, `indexador`, `upgrade`, `cf-tunnel`, `opencode remoto`, `caffeinate`) ele limpa a tela: o `endwin` do curses traz de volta o que estava no terminal antes do claudinho, e sem isso o programa começaria embaixo desse lixo (e da saída do programa anterior). As telas de escolha não precisam: o curses já limpa.
+- Ao sair ele limpa a tela e o scrollback (2026-11-13): depois do `curses.wrapper`, imprime `ESC[H ESC[2J ESC[3J` no tty — a mesma sequência do `clear` do macOS —, pra não deixar o desenho dele no terminal. Vale para todo caminho de saída: Esc, Ctrl-C e o atalho `sair`. Sem tty (pipe ou `CLAUDINHO_DRY`) não imprime nada.
+- Nas telas de escolha, seta esquerda ou Esc volta **um passo** (modo volta para effort, effort para modelo, modelo para o menu inicial). Ao voltar, a escolha anterior continua marcada. Submenus de passo único (`indexador`, `cf-tunnel`, `opencode remoto`, `caffeinate`) voltam direto ao menu inicial no Esc. Numa pasta, a pergunta "Abrir em" é o primeiro passo: Esc das etapas da ferramenta volta para ela (com a opção escolhida ainda marcada), e Esc dela vai ao menu inicial. No `caffeinate` (programa rodando fora do curses) o Esc cancela o comando e volta ao menu. **Só na tela inicial o Esc fecha o claudinho**: nas telas de escolha ele continua valendo como "volta um passo".
+- Ctrl-C fecha o claudinho nas telas do menu e quando mata um programa que ele abriu (`caffeinate`, `brew upgrade`, por sinal ou status 130). No `upgrade`, interrompe também o resto da sequência. `claude`, `agy`, `opencode` e `codeburn` tratam o Ctrl-C sozinhos. Depois que `terminal` abre, o próprio shell trata o Ctrl-C.
+
+## Pastas
+- Pastas fixas (`FOLDERS`): `projects` (`~/Downloads/projects`), `financeiro2` (`~/Downloads/projects/financeiro2`) e `claude_code` (`~/Dropbox/claude_code`). Enter numa pasta abre a escolha **Abrir em**.
+  - `terminal` encerra o menu e muda o zsh atual para a pasta selecionada. Um `exit` encerra esse zsh.
+  - `claude code`: abre uma sessão nova do Claude Code na pasta (sem `--resume`), passando por modelo, effort e modo (`Sonnet 5.5`, `xhigh`, `yolo`).
+  - `agy`: abre uma sessão nova do Antigravity CLI na pasta (sem `--conversation`), passando por `agy_wizard` (`Gemini 4 Carbon`, `high`, `yolo`).
+  - `opencode`: abre uma sessão nova do opencode na pasta, perguntando só o modo (padrão `yolo` = `--auto`).
+- **Fixas** (no topo da coluna): constante `FOLDERS` no topo do script; para incluir outra, some uma linha ali.
+- **Pastas de início** (embaixo das fixas, adicionado em 2026-11-12): toda vez que o claudinho abre, registra a pasta de onde foi iniciado (`START`, o diretório atual) em `~/.local/state/claudinho-recent.json` (caminho real -> timestamp). A pasta fica na lista por **5 dias** (`TTL`) contando do último início nela: iniciar de novo renova o prazo. Ordem: a mais recente logo abaixo das fixas. O rótulo é o nome da pasta. Sai da lista quando vence, quando a pasta deixa de existir ou quando é igual a uma fixa (compara por caminho real). Arquivo local da máquina, fora do Dropbox; para limpar tudo, apague o arquivo. Se o arquivo estiver corrompido ou não gravável, o claudinho segue sem ele. No modo `CLAUDINHO_DRY` não grava. O `reload` não muda nada (mesma pasta, só renova o timestamp). O script não lê todas as subpastas de `~/Downloads/projects`.
+
+## Atalhos
+- `codeburn`: roda `codeburn report` (dashboard interativo).
+- `kcenv` (2026-11-13): segredos no Keychain. Submenu com **criar env** (pede arquivo, nome da variável e valor — o valor é digitado mascarado e vai pro filho pelo stdin, nunca pelo argv — e grava via `kcenv add`) e **migrar arquivo** (pede o arquivo, lista as variáveis em `multipick` com espaço marcando, `a` marcando todas e Enter aplicando, e roda `kcenv import <arquivo> --json` para montar a lista e `--only 1,3` para aplicar). A tela de texto `ask()` lê via `get_wch()` (aceita UTF-8/acentos; Enter confirma, Esc volta, Ctrl-U limpa). Detalhes na nota [[kcenv]].
+- `indexador`: abre a escolha, com a descrição ao lado de cada opção, entre `sync` (padrão), `sync --embed` (gera vetores), `summarize --all` (só mostra plano e custo), `summarize --all --yes` (resume as sessões sem resumo) e `stats`. Roda `python3 ~/Dropbox/claude_code/session-recall/skills/session-recall/session_recall.py <opção>` com `SESSION_RECALL_NOTES_DIR` apontando para o vault e `SESSION_RECALL_SUMMARY_ENGINE=opencode` (resumo via `opencode run` / OpenRouter, sem gastar crédito da Anthropic), e espera **Esc** (ou Enter) no fim. Detalhes na nota [[session-recall]].
+- `upgrade`: roda em sequência `brew upgrade`, `brew cleanup`, `claude upgrade` e `opencode upgrade` (o `agy` vem do cask `antigravity-cli`, gerenciado pelo `brew upgrade`, que desativa `agy update`). Se um falhar, segue para o próximo. No fim espera Esc/Enter.
+- `cf-tunnel` (2026-11-18): submenu do túnel nomeado Cloudflare que serve o `financeiro2` (`dinheiro.joaogabriel.org`), com **status** (padrão: container, estado na API e códigos HTTP de `/` e `/healthz`), **up** (ajusta ingress na porta 8080 e sobe o container Docker) e **down** (remove o container). Detalhes em [[tunel-cloudflare]].
+- `opencode remoto` (2026-11-13): liga/desliga o acesso remoto do opencode pela internet. **ativar** roda `opencode pair --remote --yes` (OpenTunnel) e imprime o link de pareamento; **desativar** roda `opencode service set remote false` e `opencode service start`. Detalhes na nota [[opencode-web-chrome]].
+- `caffeinate`: submenu com **-ims** (padrão) e **-dims** (idem, e a tela não apaga); roda `caffeinate <flag>` para o Mac não dormir, e o Esc cancela o comando e volta ao menu.
+- `reload`: reinicia o claudinho (`os.execv`, relê o script e as listas).
+- `sair`: fecha.
+
+## Sessões
+- **Atalho rápido (`Espaço`)**: na coluna Sessões, `Espaço` abre a sessão selecionada direto com `DEFAULTS` (`Sonnet 5.5` + `xhigh` + `yolo` no `claude`; `Gemini 4 Carbon` + `high` + `yolo` no `agy`; `yolo` no `opencode`), sem abrir o wizard. `Enter` abre o wizard completo.
+- **claude**: pergunta modelo (`Fable 5.2`, `Opus 5.5`, `Sonnet 5.5`, `Haiku 5.5`), effort (`low`, `medium`, `high`, `xhigh`, `max`) e modo. Pré-selecionados **Sonnet 5.5, xhigh e yolo**. Roda `claude --resume <id> --model <id completo> --effort --permission-mode` na pasta da sessão. Lista lida de `~/.claude/projects/*/*.jsonl` (com cache por `mtime`). Modos: `normal` = `manual`, `yolo` = `bypassPermissions`; `acceptEdits`, `plan` e `auto` usam o nome real.
+- **agy** (2026-11-17): lê `conversation_summaries` em `~/.gemini/antigravity-cli/conversation_summaries.db` (exclui subagents: `parent_conversation_id = '' and nesting_depth = 0 and step_count > 0`). Em `agy_wizard`, escolhe família em `AGY_MODELS` (`Gemini 4 Carbon` padrão, `Gemini 4 Argon`, `Gemini 4 Hydrogen`, `Orchestrator (Carbon)`, `Orchestrator (Argon)`, `Gemini 3.8 Flash`, `Claude Sonnet 4.6`, `Claude Opus 4.6`, `GPT-OSS 120B`), pergunta `Effort` (`high` padrão) apenas quando o modelo tem variantes no `agy models`, e por fim `Modo` (`yolo` padrão = `--dangerously-skip-permissions`; `acceptEdits` = `--mode accept-edits`; `plan` e `auto` = `--mode <modo>`; `normal` sem flag). Retoma com `agy --conversation <id> --model <id>` na pasta extraída de `workspace_uris`.
+- **opencode**: pergunta só o modo (padrão `yolo` = `--auto`), porque o TUI completo (`opencode`) não aceita `--model` nem `--agent`. A lista vem de `session_v2` em `~/.local/share/opencode/opencode.db` e retoma com `opencode -s <id>`.
+
+## Testar
+`CLAUDINHO_DRY=<arquivo>` grava os comandos no arquivo em vez de executar. A tela precisa de um terminal de verdade, então o teste em pty abre o claudinho e manda as setas em modo aplicação (`\x1bOA`, `\x1bOB`, `\x1bOC`, `\x1bOD`), `\r`, `" "` ou `\x1b`. A lógica de `wizard`, `agy_wizard` e `ask` também pode ser testada com uma tela falsa (`FakeScr`).
+- **Armadilha do pty (2026-11-13):** o teste tem que drenar a saída o tempo todo (thread lendo o fd), senão o buffer do pty enche e o filho fica preso no `write` do ncurses.
+
+Resultado esperado para a primeira sessão do claude, com `Espaço` (ou três `Enter`):
+```
+cd <pasta da sessão> && claude --resume <id> --model claude-sonnet-5-5 --effort xhigh --permission-mode bypassPermissions
+```
+
+## Decisões e limites
+- Python com `curses` em vez de bash: setas, colunas e redesenho em bash exigiriam tratar escapes e resize à mão.
+- `MODELS` e `AGY_MODELS` guardam os IDs explícitos (estáticos, sem chamar `agy models` na abertura, que custaria ~2s de rede). Modelos de variante única no `agy` pulam a etapa `Effort`.
+- A coluna Pastas tem três fixas (`FOLDERS`) mais as pastas de início dos últimos 5 dias.
+- Os programas do menu rodam como filhos. Na chamada direta do executável, a opção `terminal` usa `exec` para substituir o processo do claudinho pelo shell. Na função do zsh, o menu devolve o caminho em um arquivo temporário.
+- Sair limpa a tela e o scrollback (`ESC[H ESC[2J ESC[3J`). Em `tmux`/`screen` antigo o `ESC[3J` pode não apagar o scrollback do multiplexador.
+- Se o Dropbox não tiver sincronizado o arquivo, o symlink quebra.
+
+## Links
+- Pai: [[MOC-Areas]]
+- Relacionadas: [[codeburn-referencia]], [[atualizar-python-go]], [[opencode-web-chrome]], [[kcenv]], [[session-recall]], [[tunel-cloudflare]], [[financeiro2]]
