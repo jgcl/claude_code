@@ -4,7 +4,7 @@ aliases: [claudinho, launcher, menu de atalhos]
 tags: [claudinho, script, terminal, claude-code, agy, opencode, codeburn, cf-tunnel, python, curses]
 status: active
 created: 2026-11-12
-updated: 2026-11-18
+updated: 2026-12-04
 ---
 # claudinho
 
@@ -15,9 +15,10 @@ Script de terminal com tela de três colunas (sessões, pastas e atalhos), naveg
 - `~/.local/bin/claudinho` é um symlink para a fonte (`~/.local/bin` já está no PATH). Se o symlink sumir: `ln -sfn ~/Dropbox/claude_code/scripts/claudinho ~/.local/bin/claudinho`.
 - O `~/.zshrc` carrega `~/Dropbox/claude_code/scripts/claudinho.zsh`. A função `claudinho` recebe a pasta selecionada após o menu encerrar e muda o diretório do zsh atual com `cd`.
 - Dependências: `python3` (`curses`, `sqlite3`, `unicodedata` e `urllib.parse` da biblioteca padrão), mais `codeburn`, `claude`, `agy`, `opencode`, `kcenv` e `cf-tunnel`. Não usa fzf, gum nem jq.
+- A seção de sessões tmux requer `tmux` instalado na máquina local.
 
 ## Tela e navegação
-- Coluna esquerda: **Sessões**. As 10 últimas do Claude Code, as 10 últimas do `agy` e as 10 últimas do `opencode`, juntas e ordenadas por data, cada linha com ferramenta, data, pasta e título.
+- Coluna esquerda: **Sessões**. No topo ficam o iniciador e as sessões do tmux local. Abaixo, as 10 últimas de cada ferramenta (Claude Code, `agy`, `opencode` e Codex), juntas e ordenadas por data, com ferramenta, data, pasta e título.
 - Coluna do meio: **Pastas**. `projects`, `financeiro2` e `claude_code` (fixas), e embaixo as pastas de onde o claudinho foi iniciado nos últimos 5 dias.
 - Coluna direita: **Atalhos**. `codeburn`, `kcenv`, `indexador`, `upgrade`, `cf-tunnel`, `opencode remoto`, `caffeinate`, `reload`, `sair`.
 - Visual e telas pequenas: logo ASCII laranja (`#fab283`) centralizada no topo com assinatura `by João Laass`, paleta dark do `opencode` (`#fab283` / `#5c9cf5` / `#808080` / `#484848`, com fallback para atributos em terminais sem 256 cores). Abaixo de 20 linhas ou 52 colunas a logo some; se faltar largura, `fit()` descarta colunas da direita para a esquerda e os rodapés encurtam. O corte de texto (`clip`/`cellw` via `unicodedata`) respeita largura visual de 2 colunas (emoji/CJK) para não vazar sobre `│`.
@@ -49,6 +50,7 @@ Script de terminal com tela de três colunas (sessões, pastas e atalhos), naveg
 - `sair`: fecha.
 
 ## Sessões
+- **tmux local** (2026-12-04). `tmux · Iniciar ferramenta` cria uma sessão no diretório de onde o Claudinho foi aberto (`START`), com OpenCode, Claude, Codex ou Terminal (o shell de `$SHELL`). As sessões existentes aparecem pelo nome. Ao selecionar uma, o Claudinho troca o cliente para ela se já estiver dentro do tmux e se conecta a ela se estiver fora.
 - **Atalho rápido (`Espaço`)**: na coluna Sessões, `Espaço` abre a sessão selecionada direto com `DEFAULTS` (`Sonnet 5.5` + `xhigh` + `yolo` no `claude`; `Gemini 4 Carbon` + `high` + `yolo` no `agy`; `yolo` no `opencode`), sem abrir o wizard. `Enter` abre o wizard completo.
 - **claude**: pergunta modelo (`Fable 5.2`, `Opus 5.5`, `Sonnet 5.5`, `Haiku 5.5`), effort (`low`, `medium`, `high`, `xhigh`, `max`) e modo. Pré-selecionados **Sonnet 5.5, xhigh e yolo**. Roda `claude --resume <id> --model <id completo> --effort --permission-mode` na pasta da sessão. Lista lida de `~/.claude/projects/*/*.jsonl` (com cache por `mtime`). Modos: `normal` = `manual`, `yolo` = `bypassPermissions`; `acceptEdits`, `plan` e `auto` usam o nome real.
 - **agy** (2026-11-17): lê `conversation_summaries` em `~/.gemini/antigravity-cli/conversation_summaries.db` (exclui subagents: `parent_conversation_id = '' and nesting_depth = 0 and step_count > 0`). Em `agy_wizard`, escolhe família em `AGY_MODELS` (`Gemini 4 Carbon` padrão, `Gemini 4 Argon`, `Gemini 4 Hydrogen`, `Orchestrator (Carbon)`, `Orchestrator (Argon)`, `Gemini 3.8 Flash`, `Claude Sonnet 4.6`, `Claude Opus 4.6`, `GPT-OSS 120B`), pergunta `Effort` (`high` padrão) apenas quando o modelo tem variantes no `agy models`, e por fim `Modo` (`yolo` padrão = `--dangerously-skip-permissions`; `acceptEdits` = `--mode accept-edits`; `plan` e `auto` = `--mode <modo>`; `normal` sem flag). Retoma com `agy --conversation <id> --model <id>` na pasta extraída de `workspace_uris`.
