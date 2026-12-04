@@ -8,13 +8,15 @@ updated: 2026-12-04
 ---
 # Bufunfa — gestão financeira pessoal
 
-O projeto financeiro2 passou a se chamar **Bufunfa** e está disponível no mini-PC. Acesse o host com `ssh dev`.
+O projeto financeiro2 passou a se chamar **Bufunfa** e está disponível no mini-PC. Acesse o host com `ssh dev`. Os checkouts do mini-PC ficam em `/Projects/bunfufa`.
 
 No Mac, os checkouts continuam em `~/Downloads/projects/financeiro2/backend` e `~/Downloads/projects/financeiro2/frontend`. O projeto aproveitou a infraestrutura Postgres/Docker e o backend Go inicial do antigo [[financeiro]].
 
 ## Backup do banco local
 
-No checkout do Mac, rode `make -C backend db-backup` a partir de `~/Downloads/projects/financeiro2`. O comando grava um dump PostgreSQL em formato custom no diretório local `backend/backups/`. O dump do banco local será usado em uma importação posterior no mini-PC.
+No checkout do Mac, rode `make -C backend db-backup` a partir de `~/Downloads/projects/financeiro2`. O comando grava um dump PostgreSQL em formato custom no diretório local `backend/backups/`.
+
+Em 2026-12-04, o dump `financeiro2-20261204-150513.dump` do Mac foi importado no banco `financeiro2` do contêiner `bunfufa-db` no mini-PC. A API foi reiniciada e o `/healthz` respondeu com sucesso. A base de teste anterior permanece desativada no Postgres como `bunfufa_teste_antes_20261204`.
 
 ## Onde está a documentação
 
