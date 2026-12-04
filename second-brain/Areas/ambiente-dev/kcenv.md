@@ -24,19 +24,21 @@ O GNOME Keyring oferece o Secret Service da sessão gráfica. Se pedir, desbloqu
 
 Para a Cloudflare, use **Atalhos → kcenv → criar env**, escolha o `.env` e cadastre `CLOUDFLARE_API_TOKEN`. Rode o programa com `kcenv run .env -- <comando>`. O `secret-tool` usa os atributos `service` e `account` descritos abaixo para recuperar o item.
 
-### Token global da Cloudflare por SSH
+### Variáveis globais por SSH
 
-No Linux Mint, `~/.config/kcenv/global.env` (permissão `0600`) contém a linha `CLOUDFLARE_API_TOKEN=`. O valor fica no GNOME Keyring. Rode o script local em `/Projects` para cadastrar ou atualizar o token de qualquer pasta.
+No Linux Mint, `~/.config/kcenv/global.env` (permissão `0600`) contém os nomes das variáveis globais. Os valores ficam no GNOME Keyring. Rode `/Projects/salvar-env-global.py` para cadastrar ou atualizar uma variável de qualquer pasta. O script aceita o nome como argumento e pergunta quando ele é omitido.
 
 ```bash
-/Projects/salvar-token-cloudflare.py
+/Projects/salvar-env-global.py CLOUDFLARE_API_TOKEN
 kcenv list "$HOME/.config/kcenv/global.env"
 kcenv run "$HOME/.config/kcenv/global.env" -- <comando>
 ```
 
-Em uma sessão SSH sem interface gráfica, `kcenv: falha ao gravar no Secret Service da sessão` pode indicar que o chaveiro **Login** está bloqueado e que o GNOME falhou ao abrir o prompt gráfico. Nesse caso, o script pede a senha do chaveiro no terminal e desbloqueia o serviço que já está rodando. Depois pede o token e o envia para `kcenv add` pelo stdin. Os dois prompts são mascarados.
+`/Projects/salvar-token-cloudflare.py` chama o script com `CLOUDFLARE_API_TOKEN` já selecionado.
 
-O script usa `/usr/bin/python3` com PyGObject e o typelib `Secret` do Linux Mint. O desbloqueio usa a API D-Bus privada `UnlockWithMasterPassword` do GNOME Keyring. O fluxo por SSH foi testado com um chaveiro isolado e um token fictício.
+Em uma sessão SSH sem interface gráfica, `kcenv: falha ao gravar no Secret Service da sessão` pode indicar que o chaveiro **Login** está bloqueado e que o GNOME falhou ao abrir o prompt gráfico. Nesse caso, o script pede a senha do chaveiro no terminal e desbloqueia o serviço que já está rodando. Depois pede o valor da variável e o envia para `kcenv add` pelo stdin. Os prompts de senha e valor são mascarados.
+
+O script usa `/usr/bin/python3` com PyGObject e o typelib `Secret` do Linux Mint. O desbloqueio usa a API D-Bus privada `UnlockWithMasterPassword` do GNOME Keyring. O fluxo por SSH foi testado com um chaveiro isolado e valores fictícios.
 
 ## Comandos
 ```bash
