@@ -735,25 +735,30 @@ CAFFEINATE = {
 }
 
 
-def caffeinate(flag):
+def caffeinate(scr, flag):
     """caffeinate <flag> enquanto o Mac não dorme. Esc cancela e volta ao menu; Ctrl-C fecha o claudinho.
     O filho é morto à mão porque, ao contrário de run(), aqui o claudinho fica lendo o teclado."""
-    banner()
-    print(f"caffeinate {flag} ativo. Esc para voltar ao menu, Ctrl-C para sair do claudinho.")
-    if DRY or not sys.stdin.isatty():
+    if DRY:
         return run(["caffeinate", flag])
     try:
         child = subprocess.Popen(["caffeinate", flag])
     except FileNotFoundError:
-        print("comando não encontrado: caffeinate"); pause(); return
-    fd = sys.stdin.fileno()
-    old = termios.tcgetattr(fd)
+        return outside(scr, lambda: (print("comando não encontrado: caffeinate"), pause()))
+
+    scr.timeout(250)
     try:
-        tty.setcbreak(fd)
-        while child.poll() is None and os.read(fd, 8)[:1] != b"\x1b":
-            pass
+        key = curses.KEY_RESIZE
+        while child.poll() is None and key != 27:
+            if key == curses.KEY_RESIZE:
+                scr.erase()
+                h, w = scr.getmaxyx()
+                lh = logo(scr)
+                put(scr, lh, 1, f"caffeinate {flag} ativo.", w - 2, col("primary"))
+                if h > lh + 1:
+                    put(scr, lh + 1, 1, "Esc voltar ao menu · Ctrl-C sair", w - 2, col("muted"))
+            key = scr.getch()
     finally:                                  # Ctrl-C: o filho morre junto (mesmo grupo) e o KeyboardInterrupt sobe
-        termios.tcsetattr(fd, termios.TCSADRAIN, old)
+        scr.timeout(-1)
         if child.poll() is None:
             child.terminate()
         child.wait()
@@ -763,7 +768,7 @@ def caffeinate_menu(scr):
     """Submenu do caffeinate: -ims ou -dims. Esc volta pro menu inicial."""
     sub = wizard(scr, "caffeinate · não dormir", [("Flags", list(CAFFEINATE), "-ims", CAFFEINATE)])
     if sub:
-        outside(scr, lambda: caffeinate(sub[0]))
+        caffeinate(scr, sub[0])
 
 
 INDEXADOR = {  # a opção é o próprio argumento passado ao session_recall.py
