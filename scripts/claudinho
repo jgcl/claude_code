@@ -807,7 +807,7 @@ def opencode_remoto(scr):
 
 
 def kcenv_arquivo(scr, titulo):
-    """Pede o arquivo (.env, ~/.zshrc…). O caminho define o serviço no Keychain."""
+    """Pede o arquivo (.env, ~/.zshrc…). O caminho define o serviço no chaveiro."""
     path = ask(scr, titulo, "Arquivo (.env, ~/.zshrc…)", str(Path(START) / ".env"),
                sub="caminho do arquivo onde a env será gravada")
     return os.path.expanduser(path) if path else None
@@ -842,6 +842,9 @@ def kcenv_migrar(scr):
         outside(scr, lambda: (print(f"arquivo não existe: {path}"), pause()))
         return
     p = subprocess.run(["kcenv", "import", path, "--json"], capture_output=True, text=True)
+    if p.returncode != 0:
+        outside(scr, lambda: (print(p.stderr.strip() or "falha ao consultar o kcenv"), pause()))
+        return
     try:
         cands = json.loads(p.stdout or "[]")
     except ValueError:
@@ -851,7 +854,7 @@ def kcenv_migrar(scr):
         return
     labels = [f"{c['key']:<30} {c['chars']} chars"
               f"{', comentada' if c['commented'] else ''}"
-              f"{', já no keychain' if c['existing'] else ''}" for c in cands]
+              f"{', já no chaveiro' if c['existing'] else ''}" for c in cands]
     chosen = multipick(scr, f"kcenv · migrar · {short(path)}", labels,
                        [n for n, c in enumerate(cands) if c["secret"]])
     if not chosen:
@@ -867,9 +870,9 @@ def kcenv_migrar(scr):
 
 
 def kcenv(scr):
-    """Submenu do kcenv: criar uma env nova no Keychain ou migrar um arquivo existente."""
-    r = pick(scr, "kcenv · segredos no Keychain", ["criar env", "migrar arquivo"],
-             sub="os valores vão pro Keychain; o arquivo fica sem eles")
+    """Submenu do kcenv: criar uma env no chaveiro ou migrar um arquivo existente."""
+    r = pick(scr, "kcenv · segredos no chaveiro", ["criar env", "migrar arquivo"],
+             sub="os valores vão pro chaveiro; o arquivo fica sem eles")
     if r == "criar env":
         kcenv_criar(scr)
     elif r == "migrar arquivo":

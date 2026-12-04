@@ -1,16 +1,28 @@
 ---
-title: kcenv — segredos de .env no Keychain do macOS
-aliases: [kcenv, env no keychain, .env no keychain, migrar .env pro keychain, mover segredos pro keychain]
-tags: [ssh, keychain, macos, segurança, script, dotenv]
+title: kcenv — segredos de .env no Keychain e no chaveiro do Linux
+aliases: [kcenv, env no keychain, .env no keychain, migrar .env pro keychain, mover segredos pro keychain, kcenv no Linux, GNOME Keyring]
+tags: [ssh, keychain, macos, linux, segurança, script, dotenv]
 status: active
 created: 2026-11-13
-updated: 2026-11-13
+updated: 2026-12-04
 ---
-# kcenv — segredos de .env no Keychain do macOS
+# kcenv — segredos de .env no Keychain e no chaveiro do Linux
 
-Script Python (só stdlib) que implementa a regra [[ssh-keychain]]: **nenhum segredo em texto puro, tudo no Keychain**. Ele lê um `.env`, deixa escolher as variáveis e move os valores pro Keychain, deixando a chave vazia no arquivo.
+Script Python (só stdlib) que move os valores selecionados do `.env` pro chaveiro e deixa as chaves vazias no arquivo. Usa o Keychain no macOS e o Secret Service no Linux.
 
-Arquivo: `~/Dropbox/claude_code/scripts/kcenv` · symlink: `~/.local/bin/kcenv`
+Arquivo `scripts/kcenv` no checkout de `claude_code`, acessível pelo symlink `~/.local/bin/kcenv`.
+
+## Linux Mint
+
+```bash
+sudo apt install libsecret-tools
+mkdir -p ~/.local/bin
+ln -s /Projects/claude_code/scripts/kcenv ~/.local/bin/kcenv
+```
+
+O GNOME Keyring oferece o Secret Service da sessão gráfica. Se pedir, desbloqueie o chaveiro **Login** em **Senhas e Chaves** (`seahorse`). O `~/.local/bin` precisa estar no `PATH` para o `claudinho` encontrar o `kcenv`.
+
+Para a Cloudflare, use **Atalhos → kcenv → criar env**, escolha o `.env` e cadastre `CLOUDFLARE_API_TOKEN`. Rode o programa com `kcenv run .env -- <comando>`. O `secret-tool` usa os atributos `service` e `account` descritos abaixo para recuperar o item.
 
 ## Comandos
 ```bash
@@ -37,10 +49,10 @@ Funciona igual: `kcenv import ~/.zshrc`. Lê linhas `export KEY=valor` **inclusi
 Valor dinâmico (`PATH`, `NVM_DIR`) aparece como "dinâmico (ignorado)" no `kcenv list` e nunca é tocado.
 
 ## Como funciona
-- Serviço no Keychain: `kcenv:<diretório absoluto do .env>`; conta: nome da variável. Dois `.env` de pastas diferentes não colidem.
-- Leitura/escrita via `security find-generic-password` e `security -i` (o valor entra por stdin, **não** aparece em `ps`).
+- O serviço é `kcenv:<diretório absoluto do .env>` e a conta é o nome da variável. Arquivos em diretórios distintos ficam em serviços distintos.
+- O macOS usa `security find-generic-password` e `security -i`. O Linux usa `secret-tool lookup` e `secret-tool store`. Na gravação, o valor entra por stdin e fica fora dos argumentos de processo.
 - Backend de detecção de segredo: nome contém `SECRET|TOKEN|PASSWORD|PASS|PRIVATE|CREDENTIAL|API_KEY|ACCESS_KEY|AUTH|DSN|CONN` ou valor é URL com `user:senha@`. É só pré-seleção: quem manda é a escolha no prompt.
-- Depois do import: `.env` fica com `KEY=` vazio + backup completo em `.env.kcenv-bak` (apagar depois de conferir; adicionar ao `.gitignore`).
+- Depois do import, o `.env` fica com `KEY=` vazio. O `.env.kcenv-bak` mantém os valores originais em texto puro com permissão `0600`. Exclua o backup depois de conferir a migração e adicione o padrão `*.kcenv-bak` ao `.gitignore`.
 - `kcenv run` / `export` completam o que ficou vazio com o Keychain e mantêm os valores não migrados que ainda estão no `.env` (godotenv não sobrescreve env já definida, então o app continua funcionando).
 
 ## Limites (shortcut)

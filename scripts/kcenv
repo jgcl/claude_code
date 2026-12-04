@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""kcenv — move segredos de um .env pro Keychain do macOS.
+"""kcenv — move segredos de um .env pro chaveiro do macOS ou do Linux.
 
 Uso:
-  kcenv import [--yes] <arquivo.env>   # escolhe as chaves e move os valores pro Keychain
-  kcenv list <arquivo.env>             # mostra o que já está no Keychain (sem valores)
+  kcenv import [--yes] <arquivo.env>   # escolhe as chaves e move os valores pro chaveiro
+  kcenv list <arquivo.env>             # mostra o que já está no chaveiro (sem valores)
   kcenv export <arquivo.env>           # imprime: export KEY='valor'  (avalie com eval)
   kcenv run <arquivo.env> -- <cmd...>  # roda o comando com os segredos injetados
   kcenv add <arquivo> CHAVE            # grava o valor lido do stdin e deixa CHAVE= no arquivo
@@ -11,10 +11,11 @@ Uso:
   kcenv import <arquivo> --only 1,3    # migra só as candidatas escolhidas (sem prompt)
 
 Depois do import, o .env fica com as chaves vazias (KEY=) e os valores passam a viver
-no Keychain. O app não muda: rode-o via `kcenv run .env -- <comando>`.
+no chaveiro. Rode o app via `kcenv run .env -- <comando>`.
 
-Serviço no Keychain: kcenv:<diretório absoluto do .env>; conta: nome da variável.
-Os valores nunca aparecem em argv (vão por stdin pro `security -i`).
+Serviço: kcenv:<diretório absoluto do .env>; conta: nome da variável.
+Os valores vão por stdin pro `security -i` (macOS) ou `secret-tool` (Linux).
+No Linux, `secret-tool` (pacote libsecret-tools) precisa de um Secret Service na sessão.
 
 shortcut: valores multi-linha e linhas sem '=' não são migrados; .env com aspas
 internas é lido cru. Subir pra parser de dotenv se algum .env real precisar.
@@ -23,9 +24,11 @@ internas é lido cru. Subir pra parser de dotenv se algum .env real precisar.
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
+import tempfile
 
 SECRET_HINTS = re.compile(
     r"(SECRET|TOKEN|PASSWORD|PASSWD|PASS|PRIVATE|CREDENTIAL|APIKEY|API_KEY|ACCESS_KEY|AUTH|DSN|CONN)",
@@ -34,6 +37,7 @@ SECRET_HINTS = re.compile(
 URL_WITH_CREDS = re.compile(r"^[a-z][a-z0-9+.-]*://[^/\s:@]+:[^/\s@]+@", re.IGNORECASE)
 SHELL_NAMES = {".zshrc", ".zshenv", ".zprofile", ".zlogin", ".bashrc", ".bash_profile", ".profile"}
 SHELL_EXPORT = re.compile(r"^(\s*(?:#\s*)?export\s+)([A-Za-z_][A-Za-z0-9_]*)=(.*)$")
+ENV_KEY = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 
 
 def service_for(path):
@@ -74,9 +78,12 @@ def parse_env(path):
             if not stripped or stripped.startswith("#") or "=" not in line:
                 out.append((line, None, None))
                 continue
-            body = stripped[5:] if stripped.startswith("export ") else stripped
+            body = stripped.removeprefix("export ")
             key, _, value = body.partition("=")
             key = key.strip()
+            if not ENV_KEY.fullmatch(key):
+                out.append((line, None, None))
+                continue
             value = value.strip()
             if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
                 value = value[1:-1]
@@ -89,6 +96,11 @@ def is_secret(key, value):
 
 
 def kc_get(service, account):
+    if sys.platform.startswith("linux"):
+        p = secret_tool(["lookup", "service", service, "account", account])
+        if p.returncode != 0 and p.stderr.strip():
+            raise RuntimeError("falha ao ler do Secret Service da sessão")
+        return p.stdout if p.returncode == 0 else None
     p = subprocess.run(
         ["security", "find-generic-password", "-a", account, "-s", service, "-w"],
         capture_output=True, text=True,
@@ -97,12 +109,25 @@ def kc_get(service, account):
 
 
 def kc_set(service, account, value):
+    if sys.platform.startswith("linux"):
+        p = secret_tool(["store", "--label", f"{service}: {account}",
+                         "service", service, "account", account], value)
+        if p.returncode != 0:
+            raise RuntimeError("falha ao gravar no Secret Service da sessão")
+        return
     cmd = "add-generic-password -a {a} -s {s} -w {w} -U\n".format(
         a=json.dumps(account), s=json.dumps(service), w=json.dumps(value)
     )
     p = subprocess.run(["security", "-i"], input=cmd, capture_output=True, text=True)
     if p.returncode != 0:
         raise RuntimeError(p.stderr.strip() or "security add-generic-password falhou")
+
+
+def secret_tool(args, value=None):
+    try:
+        return subprocess.run(["secret-tool", *args], input=value, capture_output=True, text=True)
+    except FileNotFoundError:
+        raise RuntimeError("instale secret-tool (no Mint: sudo apt install libsecret-tools)") from None
 
 
 def parse_selection(text, n):
@@ -176,7 +201,11 @@ def apply_import(path, chosen):
         return 0
 
     backup = path + ".kcenv-bak"
-    shutil.copy2(path, backup)
+    with tempfile.TemporaryDirectory(dir=os.path.dirname(os.path.abspath(backup))) as tmp:
+        private_backup = os.path.join(tmp, "backup")
+        shutil.copyfile(path, private_backup)
+        os.chmod(private_backup, 0o600)
+        os.replace(private_backup, backup)
     moved_set = set(moved)
     lines = []
     for line, key, value in entries:
@@ -188,12 +217,13 @@ def apply_import(path, chosen):
             lines.append(line)
     text = "\n".join(lines) + "\n"
     if shell:
-        block = '# Segredos no Keychain (kcenv)\neval "$(kcenv export {} 2>/dev/null)"'.format(path)
+        quoted_path = shlex.quote(os.path.abspath(path))
+        block = f'# Segredos no chaveiro (kcenv)\neval "$(kcenv export {quoted_path} 2>/dev/null)"'
         if "kcenv export" not in text:
             text = text.rstrip("\n") + "\n\n" + block + "\n"
     else:
         text = (
-            "# Segredos deste arquivo estão no Keychain (kcenv). Rode: "
+            "# Segredos deste arquivo estão no chaveiro (kcenv). Rode: "
             f"kcenv run {os.path.basename(path)} -- <comando>\n" + text
         )
     with open(path, "w", encoding="utf-8") as f:
@@ -231,9 +261,9 @@ def cmd_import(argv):
         chosen = {c["index"] for c in cands if c["secret"]}
         print(f"--yes: {len(chosen)} variável(is) pré-selecionada(s).")
     else:
-        print(f"\n{path}  (Keychain: {service_for(path)})\n")
+        print(f"\n{path}  (chaveiro: {service_for(path)})\n")
         for c in cands:
-            state = "já no keychain" if c["existing"] else f"{c['chars']} chars"
+            state = "já no chaveiro" if c["existing"] else f"{c['chars']} chars"
             if c["commented"]:
                 state += ", comentada"
             print(f"  [{'*' if c['secret'] else ' '}] {c['index']:>2}. {c['key']:<32} {state}")
@@ -257,6 +287,8 @@ def cmd_add(argv):
     if len(argv) != 3:
         usage()
     path, key = argv[1], argv[2]
+    if not ENV_KEY.fullmatch(key):
+        raise RuntimeError("nome de variável inválido")
     value = sys.stdin.read().rstrip("\n")
     if not value:
         print("kcenv: valor vazio, nada gravado", file=sys.stderr)
@@ -276,7 +308,7 @@ def cmd_add(argv):
         out.append(f"{prefix}{key}=")
     with open(path, "w", encoding="utf-8") as f:
         f.write("\n".join(out) + "\n")
-    print(f"{key} no Keychain; linha vazia em {path}")
+    print(f"{key} no chaveiro; linha vazia em {path}")
     return 0
 
 
@@ -293,7 +325,7 @@ def cmd_list(argv):
         elif file_value:
             state = "no arquivo"
         else:
-            state = "no keychain" if kc_get(service, key) is not None else "vazio e fora do keychain"
+            state = "no chaveiro" if kc_get(service, key) is not None else "vazio e fora do chaveiro"
         print(f"{key:<32} {state}")
     return 0
 
@@ -316,7 +348,7 @@ def load_secrets(path):
         else:
             env[key] = value
     for key in missing:
-        print(f"kcenv: {key} está vazio no arquivo e não está no Keychain", file=sys.stderr)
+        print(f"kcenv: {key} está vazio no arquivo e não está no chaveiro", file=sys.stderr)
     return env, missing
 
 
@@ -325,7 +357,7 @@ def cmd_export(argv):
         usage()
     env, _ = load_secrets(argv[1])
     for key, value in env.items():
-        print(f"export {key}={json.dumps(value)}")
+        print(f"export {key}={shlex.quote(value)}")
     return 0
 
 
@@ -354,8 +386,12 @@ def main():
              "run": cmd_run, "add": cmd_add}
     if cmd not in table:
         usage()
-    sys.exit(table[cmd](argv))
+    try:
+        return table[cmd](argv)
+    except (OSError, RuntimeError) as error:
+        print(f"kcenv: {error}", file=sys.stderr)
+        return 1
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
