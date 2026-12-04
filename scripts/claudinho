@@ -52,6 +52,7 @@ SR = HOME / "Dropbox/claude_code/session-recall/skills/session-recall/session_re
 SR_ENV = {"SESSION_RECALL_NOTES_DIR": str(HOME / "Dropbox/claude_code/second-brain"),
           "SESSION_RECALL_SUMMARY_ENGINE": "opencode"}  # resumo via `opencode run` (sem crédito da Anthropic)
 ENTER = (10, 13, curses.KEY_ENTER)
+ESC_OR_Q = (27, ord("q"))
 # Logo (figlet "standard"), some em terminal baixo pra não comer as listas.
 LOGO = [
     "      _                 _ _       ",
@@ -64,8 +65,8 @@ LOGO_W = max(len(l) for l in LOGO)
 LOGO_MIN_H = len(LOGO) + 15   # abaixo disso a logo comeria metade da tela
 LOGO_MIN_W = LOGO_W + 6       # abaixo disso ela sairia cortada
 CREDIT = "by João Laass"   # assinatura discreta embaixo da logo (não é fonte menor: é o texto apagado)
-FOOT = "↑↓ navegar · ←→ coluna · Enter abrir · Espaço direto · Esc sair"
-FOOT_MIN = "↑↓ · ←→ · Enter · Esc sair"
+FOOT = "↑↓ navegar · ←→ coluna · Enter abrir · Espaço direto · Esc/q sair"
+FOOT_MIN = "↑↓ · ←→ · Enter · Esc/q sair"
 
 # Paleta do tema dark do TUI do opencode (tokens primary/secondary/accent/textMuted/border).
 PALETTE = {"primary": "#fab283", "secondary": "#5c9cf5", "accent": "#9d7cd8",
@@ -284,15 +285,15 @@ def label(s):
 
 # ---------- executar fora do curses ----------
 def pause():
-    """Espera Esc (ou Enter) para voltar ao menu."""
+    """Espera Esc, q ou Enter para voltar ao menu."""
     if DRY or not sys.stdin.isatty():
         return
-    print("\nEsc para voltar ", end="", flush=True)
     fd = sys.stdin.fileno()
     old = termios.tcgetattr(fd)
     try:
         tty.setcbreak(fd)
-        while os.read(fd, 8)[:1] not in (b"\x1b", b"\n", b"\r"):
+        print("\nEsc/q para voltar ", end="", flush=True)
+        while os.read(fd, 8)[:1] not in (b"\x1b", b"q", b"\n", b"\r"):
             pass
     finally:
         termios.tcsetattr(fd, termios.TCSADRAIN, old)
@@ -425,7 +426,7 @@ def banner():
 
 def pick(scr, title, options, sub="", start=None, desc=None):
     """Lista de opções (com `desc[opção]` ao lado, se houver); o cursor começa em `start`.
-    Enter escolhe; seta esquerda ou Esc volta (None). A lista rola se não couber."""
+    Enter escolhe. Seta esquerda, Esc ou q volta (None). A lista rola se não couber."""
     i, top = (options.index(start) if start in options else 0), 0
     desc = desc or {}
     pad = max(len(o) for o in options)
@@ -442,12 +443,12 @@ def pick(scr, title, options, sub="", start=None, desc=None):
                 d = f"  {desc[options[j]]}" if options[j] in desc else ""
                 put(scr, lh + 3 + n, 2, "  " + options[j].ljust(pad) + d, w - 3,
                     col("sel") if j == i else 0)
-        foot = "↑↓ navegar · Enter escolher · Esc ou ← voltar"
-        put(scr, h - 1, 1, foot if w - 2 >= len(foot) else "↑↓ · Enter · Esc", w - 2, col("muted"))
+        foot = "↑↓ navegar · Enter escolher · Esc/q ou ← voltar"
+        put(scr, h - 1, 1, foot if w - 2 >= len(foot) else "↑↓ · Enter · Esc/q", w - 2, col("muted"))
         k = scr.getch()
         if k in ENTER:
             return options[i]
-        if k in (curses.KEY_LEFT, 27):
+        if k in (curses.KEY_LEFT, *ESC_OR_Q):
             return None
         i = move(k, i, len(options))
 
@@ -506,7 +507,7 @@ def ask(scr, title, label, default="", secret=False, sub=""):
 
 def multipick(scr, title, options, checked=(), sub=""):
     """Lista com marcação: espaço alterna, `a` marca/desmarca tudo, Enter aplica (índices),
-    Esc/← volta (None)."""
+    Esc/q/← volta (None)."""
     sel, i, top = set(checked), 0, 0
     while True:
         scr.erase(); h, w = scr.getmaxyx()
@@ -520,12 +521,12 @@ def multipick(scr, title, options, checked=(), sub=""):
             if j < len(options):
                 text = ("[x] " if j in sel else "[ ] ") + options[j]
                 put(scr, lh + 3 + n, 2, text, w - 3, col("sel") if j == i else 0)
-        foot = "espaço marca · a todos · Enter aplicar · Esc voltar"
-        put(scr, h - 1, 1, foot if w - 2 >= len(foot) else "espaço · a · Enter · Esc", w - 2, col("muted"))
+        foot = "espaço marca · a todos · Enter aplicar · Esc/q voltar"
+        put(scr, h - 1, 1, foot if w - 2 >= len(foot) else "espaço · a · Enter · Esc/q", w - 2, col("muted"))
         k = scr.getch()
         if k in ENTER:
             return sorted(sel)
-        if k in (curses.KEY_LEFT, 27):
+        if k in (curses.KEY_LEFT, *ESC_OR_Q):
             return None
         if k == ord(" "):
             sel.symmetric_difference_update({i})
@@ -736,7 +737,7 @@ CAFFEINATE = {
 
 
 def caffeinate(scr, flag):
-    """caffeinate <flag> enquanto o Mac não dorme. Esc cancela e volta ao menu; Ctrl-C fecha o claudinho.
+    """caffeinate <flag> enquanto o Mac não dorme. Esc ou q cancela e volta ao menu. Ctrl-C fecha o claudinho.
     O filho é morto à mão porque, ao contrário de run(), aqui o claudinho fica lendo o teclado."""
     if DRY:
         return run(["caffeinate", flag])
@@ -748,14 +749,14 @@ def caffeinate(scr, flag):
     scr.timeout(250)
     try:
         key = curses.KEY_RESIZE
-        while child.poll() is None and key != 27:
+        while child.poll() is None and key not in ESC_OR_Q:
             if key == curses.KEY_RESIZE:
                 scr.erase()
                 h, w = scr.getmaxyx()
                 lh = logo(scr)
                 put(scr, lh, 1, f"caffeinate {flag} ativo.", w - 2, col("primary"))
                 if h > lh + 1:
-                    put(scr, lh + 1, 1, "Esc voltar ao menu · Ctrl-C sair", w - 2, col("muted"))
+                    put(scr, lh + 1, 1, "Esc/q voltar ao menu · Ctrl-C sair", w - 2, col("muted"))
             key = scr.getch()
     finally:                                  # Ctrl-C: o filho morre junto (mesmo grupo) e o KeyboardInterrupt sobe
         scr.timeout(-1)
@@ -1024,7 +1025,7 @@ def main(scr):
                 elif SHORTCUTS[idx[2]][1](scr) == "sair":
                     return
                 break                        # volta pro menu inicial (relê as listas)
-            elif k == 27:                    # Esc na tela inicial fecha o claudinho
+            elif k in ESC_OR_Q:             # Esc ou q na tela inicial fecha o claudinho
                 return
 
 
