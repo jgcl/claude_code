@@ -253,8 +253,9 @@ def load_sessions():
 
 def tmux_sessions():
     entries = [dict(tool="tmux", id=None, title="Iniciar ferramenta")]
+    fields = "#{session_id}\t#{host}\t#{host_short}\t#{session_name}\t#{pane_title}"
     try:
-        result = subprocess.run(["tmux", "list-sessions", "-F", "#{session_id} #{session_name}"],
+        result = subprocess.run(["tmux", "list-sessions", "-F", fields],
                                 capture_output=True, text=True, errors="replace", timeout=3)
     except (OSError, subprocess.TimeoutExpired):
         result = None
@@ -262,9 +263,15 @@ def tmux_sessions():
         entries[0]["title"] += " (tmux indisponível)"
         return entries
     for line in result.stdout.splitlines():
-        target, _, name = line.partition(" ")
+        parts = line.split("\t", 4)
+        if len(parts) != 5:
+            continue
+        target, host, host_short, name, pane_title = parts
+        title = " ".join(pane_title.split())
+        if title in ("", host, host_short):
+            title = name
         if re.fullmatch(r"\$\d+", target) and name:
-            entries.append(dict(tool="tmux", id=target, title=name))
+            entries.append(dict(tool="tmux", id=target, title=title))
     return entries
 
 
