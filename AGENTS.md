@@ -1,3 +1,9 @@
+# Instruções do repositório
+
+Antes de trabalhar neste repositório, leia o [README.md](README.md) para entender o propósito e a estrutura do projeto.
+
+Valide toda mudança, inclusive em documentação, faça commit na branch `main` e envie à branch `main` remota com `git push origin main`. Inclua somente os arquivos da tarefa.
+
 # Second-brain
 
 - Antes de cada consulta ou edição de `second-brain/`, sincronize o checkout de `main` que acompanha `origin/main`. Na raiz deste repositório, rode `git pull --ff-only`. Só use o `_index.md` e as notas depois que o pull concluir. Releia o índice se ele tiver mudado desde a última consulta.

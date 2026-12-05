@@ -1,0 +1,20 @@
+name: claude-code-tools
+
+services:
+  session-recall:
+    image: python:3.13-slim
+    user: "${SESSION_RECALL_UID:-1000}:${SESSION_RECALL_GID:-1000}"
+    environment:
+      HOME: /data
+      SESSION_RECALL_DB: /data/index.db
+      SESSION_RECALL_NOTES_DIR: "${SESSION_RECALL_NOTES_DIR:-}"
+      PYTHONDONTWRITEBYTECODE: "1"
+    volumes:
+      - ./session-recall:/opt/session-recall:ro
+      - type: bind
+        source: ./session_recall_data
+        target: /data
+        bind:
+          create_host_path: false
+    entrypoint: [python, /opt/session-recall/skills/session-recall/session_recall.py]
+    command: [stats]

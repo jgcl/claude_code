@@ -1,0 +1,5 @@
+.git
+.env
+session_recall_data/
+second-brain/
+**/__pycache__/
