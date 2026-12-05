@@ -10,6 +10,8 @@ updated: 2026-12-05
 
 O projeto financeiro2 passou a se chamar **Bufunfa** e roda no mini-PC. Acesse o host com `ssh dev`. Os checkouts ficam em `/Projects/bufunfa`. O endereço público é [bufunfa.joaogabriel.org](https://bufunfa.joaogabriel.org), servido pelo túnel Cloudflare `bufunfa`.
 
+O conector `bufunfa-frontend-cloudflared-1` entrega o tráfego ao Nginx. O Nginx serve o frontend e encaminha `/api/` para `api:8081`. Em 2026-12-05, o Quick Tunnel do backend e os alvos `make tunnel`, `make tunnel-url` e `make tunnel-stop` foram removidos.
+
 No Mac, os checkouts continuam em `~/Downloads/projects/financeiro2/backend` e `~/Downloads/projects/financeiro2/frontend`. O projeto aproveitou a infraestrutura Postgres/Docker e o backend Go inicial do antigo [[financeiro]].
 
 ## Backup do banco local
