@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """claudinho: três colunas (sessões, pastas, atalhos), só com setas.
 
-Fonte (com backup do Dropbox): ~/Dropbox/claude_code/scripts/claudinho
+Fonte: scripts/claudinho no repositório claude_code.
 Instalado como symlink: ~/.local/bin/claudinho -> este arquivo.
 Setas: cima/baixo navegam, esquerda/direita trocam de coluna (ou voltam), Enter abre (Espaço abre sessão direto).
 Em tela pequena a logo some, as colunas laterais saem e os rodapés encurtam.
@@ -14,8 +14,10 @@ from urllib.parse import unquote, urlparse
 
 os.environ.setdefault("ESCDELAY", "25")      # Esc sem espera de 1s
 HOME = Path.home()
+REPO = Path(__file__).resolve().parents[1]
+PROJECTS = Path("/Projects") if Path("/Projects").is_dir() else HOME / "Downloads/projects"
 START = os.getcwd()
-SHELL = os.environ.get("SHELL", "/bin/zsh")
+SHELL = os.environ.get("SHELL") or "/bin/bash"
 DRY = os.environ.get("CLAUDINHO_DRY")        # arquivo de log; liga o modo teste
 TERMINAL_DIR_FILE = os.environ.pop("CLAUDINHO_RETURN_FILE", None)
 N = 10                                       # sessões por ferramenta
@@ -48,8 +50,8 @@ AGY_MODE_FLAG = {"acceptEdits": ["--mode", "accept-edits"], "plan": ["--mode", "
 DEFAULTS = {"model": "Sonnet 5.5", "effort": "xhigh", "mode": "yolo",
             "agy_model": "Gemini 4 Carbon", "agy_effort": "high"}  # já vêm pré-selecionados
 # Indexador (plugin session-recall). Sem SESSION_RECALL_NOTES_DIR o sync ignora as notas do vault.
-SR = HOME / "Dropbox/claude_code/session-recall/skills/session-recall/session_recall.py"
-SR_ENV = {"SESSION_RECALL_NOTES_DIR": str(HOME / "Dropbox/claude_code/second-brain"),
+SR = REPO / "session-recall/skills/session-recall/session_recall.py"
+SR_ENV = {"SESSION_RECALL_NOTES_DIR": str(REPO / "second-brain"),
           "SESSION_RECALL_SUMMARY_ENGINE": "opencode"}  # resumo via `opencode run` (sem crédito da Anthropic)
 ENTER = (10, 13, curses.KEY_ENTER)
 ESC_OR_Q = (27, ord("q"))
@@ -110,10 +112,13 @@ def col(name):
 
 # Coluna "Pastas": (rótulo, caminho). Pra incluir outra fixa, é só somar uma linha.
 FOLDERS = [
-    ("projects",    HOME / "Downloads/projects"),
-    ("financeiro2", HOME / "Downloads/projects/financeiro2"),
-    ("claude_code", HOME / "Dropbox/claude_code"),
+    ("projects", PROJECTS),
+    ("financeiro2", PROJECTS / "financeiro2"),
+    ("claude_code", REPO),
+    ("bufunfa/backend", PROJECTS / "bufunfa/backend"),
+    ("bufunfa/frontend", PROJECTS / "bufunfa/frontend"),
 ]
+FOLDERS = [(name, path) for name, path in FOLDERS if path.is_dir()]
 RECENT = HOME / ".local/state/claudinho-recent.json"   # pasta -> quando o claudinho foi iniciado lá
 TTL = 5 * 86400                                         # a pasta some 5 dias depois do último início nela
 
@@ -688,9 +693,13 @@ def open_folder(scr, path):
     Devolve a pasta ao escolher terminal, para abrir o shell após encerrar o curses.
     Esc volta um passo: das etapas da ferramenta para esta pergunta, e daqui pro menu inicial."""
     base = f"pasta · {short(path)}"
-    tool = "codex"                            # padrão; vira a última escolha se o usuário voltar
+    options = [label for label, cmd in [("codex", "codex"), ("terminal", None),
+                                        ("claude code", "claude"), ("agy", "agy"),
+                                        ("open code", "opencode")]
+               if cmd is None or shutil.which(cmd)]
+    tool = options[0]                        # padrão; vira a última escolha se o usuário voltar
     while True:
-        r = wizard(scr, base, [("Abrir em", ["codex", "terminal", "claude code", "agy", "open code"], tool)])
+        r = wizard(scr, base, [("Abrir em", options, tool)])
         if not r:
             return
         tool = r[0]
@@ -929,6 +938,8 @@ SHORTCUTS = [
     ("reload",          reload),
     ("sair",            lambda scr: "sair"),
 ]
+SHORTCUTS = [(name, action) for name, action in SHORTCUTS
+             if name not in {"codeburn", "kcenv", "cf-tunnel", "caffeinate"} or shutil.which(name)]
 
 
 def scroll(top, sel, vis):
