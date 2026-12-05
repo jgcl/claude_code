@@ -13,6 +13,7 @@ MOC só pra humanos; o Claude usa `_index.md`.
 - [[kcenv]] — script que move segredos de .env pro Keychain e injeta no runtime
 - [[opencode-cli-config]] — settings da CLI do opencode em cli.json (desligar abas persistentes)
 - [[opencode-le-claude-md]] — como o opencode lê o CLAUDE.md global (instructions) e o AGENTS.md
+- [[opencode-quota-codex]] — cota compartilhada via login ChatGPT, limites da API e consulta do saldo Codex
 - [[opencode-web-chrome]] — abrir o opencode no Chrome ou no celular: pair, pair --remote (OpenTunnel), app mobile e senha fixa
 - [[opencode-plugin-crg-falha]] — erro "Plugin failed" do crg-plugin.ts no opencode e como resolver
 - [[redmi-ax5400]] — API local e reservas DHCP do roteador Redmi AX5400
