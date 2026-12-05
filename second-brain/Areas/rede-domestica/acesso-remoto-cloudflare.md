@@ -8,7 +8,7 @@ updated: 2026-12-05
 ---
 # Acesso remoto à rede de casa com Cloudflare Zero Trust
 
-Use o Cloudflare One Client (WARP) no Mac e uma rota privada pelo túnel `bufunfa` para acessar a LAN do Xiaomi (`192.168.31.0/24`) sem encaminhar portas no roteador. O conector `cf-bufunfa` já roda no mini-PC, com IP Ethernet reservado em `192.168.31.147`. [Guia da Cloudflare](https://developers.cloudflare.com/cloudflare-one/setup/replace-vpn/device-to-network/)
+Use o Cloudflare One Client (WARP) no Mac e uma rota privada pelo túnel `bufunfa` para acessar a LAN do Xiaomi (`192.168.31.0/24`) sem encaminhar portas no roteador. O conector `bufunfa-frontend-tunnel-1` já roda no mini-PC, com IP Ethernet reservado em `192.168.31.147`. Consulte os logs com `docker compose logs tunnel` em `/Projects/bufunfa/frontend`. [Guia da Cloudflare](https://developers.cloudflare.com/cloudflare-one/setup/replace-vpn/device-to-network/)
 
 ## Configuração
 
@@ -28,7 +28,7 @@ ssh gabriel@192.168.31.147
 
 Abra também `http://192.168.31.1/` para testar o painel do Xiaomi pela rota privada. Para usar `ssh dev` sem depender do DNS local, configure `HostName 192.168.31.147` no bloco `Host dev` em `~/.ssh/config`.
 
-Em 2026-12-05, o SSH pelo IP e o conector `cf-bufunfa` foram verificados na LAN. A configuração do Zero Trust e o teste pelo hotspot estão pendentes.
+Em 2026-12-05, o SSH pelo IP e o conector do túnel `bufunfa` foram verificados na LAN. O teste pelo hotspot ainda precisa ser confirmado.
 
 ## Links
 

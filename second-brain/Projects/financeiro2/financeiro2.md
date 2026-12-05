@@ -4,7 +4,7 @@ aliases: [Bufunfa, financeiro2, projeto financeiro2, financeiro 2]
 tags: [projeto, financeiro, go, postgres]
 status: active
 created: 2026-11-16
-updated: 2026-12-04
+updated: 2026-12-05
 ---
 # Bufunfa — gestão financeira pessoal
 
@@ -16,7 +16,7 @@ No Mac, os checkouts continuam em `~/Downloads/projects/financeiro2/backend` e `
 
 No checkout do Mac, rode `make -C backend db-backup` a partir de `~/Downloads/projects/financeiro2`. O comando grava um dump PostgreSQL em formato custom no diretório local `backend/backups/`.
 
-Em 2026-12-04, o dump `financeiro2-20261204-150513.dump` do Mac foi importado no mini-PC. O banco e o papel da aplicação se chamam `bufunfa`. O contêiner `bufunfa-db` usa o volume `bufunfa_postgres`. O volume anterior, `financeiro2_pgdata`, foi preservado. A base de teste anterior permanece desativada como `bufunfa_teste_antes_20261204`.
+Em 2026-12-04, o dump `financeiro2-20261204-150513.dump` do Mac foi importado no mini-PC. O banco e o papel da aplicação se chamam `bufunfa`. O serviço `db` do Compose usa o volume `bufunfa_postgres` e roda como `bufunfa-backend-db-1`. O volume anterior, `financeiro2_pgdata`, foi preservado. A base de teste anterior permanece desativada como `bufunfa_teste_antes_20261204`.
 
 ## Onde está a documentação
 
