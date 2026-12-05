@@ -20,15 +20,15 @@ Em 2026-12-04, os três painéis aceitaram login com as credenciais cadastradas 
 
 ## Credenciais no chaveiro
 
-Rode `~/Dropbox/claude_code/scripts/salvar-roteador.py` no terminal e selecione o roteador. O script pede o IP, o usuário e a senha com entrada oculta. Cada cadastro fica no chaveiro da máquina que executou o script, no Keychain no Mac ou no GNOME Keyring no Linux Mint.
+Rode `~/Dropbox/claude_code/scripts/salvar-roteador.py` no terminal e selecione o roteador. Escolha **1 (Modem)** para informar IP, usuário e senha do painel ou **2 (Wi-Fi)** para informar o nome da rede (SSID) e a senha. O script recebe esses dados com entrada oculta. Cada cadastro fica no chaveiro da máquina que executou o script, no Keychain no Mac ou no GNOME Keyring no Linux Mint.
 
-| Entrada | Arquivo do `kcenv` |
-|---|---|
-| `xiaomi` | `~/.config/kcenv/roteadores/xiaomi/.env` |
-| `vivo` | `~/.config/kcenv/roteadores/vivo/.env` |
-| `goin` | `~/.config/kcenv/roteadores/goin/.env` |
+| Entrada | Modem | Wi-Fi |
+|---|---|---|
+| `xiaomi` | `~/.config/kcenv/roteadores/xiaomi/.env` | `~/.config/kcenv/roteadores/xiaomi/wifi.env` |
+| `vivo` | `~/.config/kcenv/roteadores/vivo/.env` | `~/.config/kcenv/roteadores/vivo/wifi.env` |
+| `goin` | `~/.config/kcenv/roteadores/goin/.env` | `~/.config/kcenv/roteadores/goin/wifi.env` |
 
-Cada arquivo contém só `ROTEADOR_CREDENCIAIS=`. Use `kcenv run <arquivo.env> -- <comando>` para carregar `ROTEADOR_CREDENCIAIS` no ambiente do comando. A variável contém um JSON com os campos `ip`, `usuario` e `senha`. Para conferir se o item existe no chaveiro, use `kcenv list` com o caminho do arquivo.
+Cada arquivo contém só o nome da variável e `=`. Use `kcenv run <arquivo.env> -- <comando>` para carregar o JSON no ambiente do comando. O `.env` do modem carrega `ROTEADOR_CREDENCIAIS` com `ip`, `usuario` e `senha`. O `wifi.env` carrega `ROTEADOR_WIFI_CREDENCIAIS` com `ssid` e `senha`. Para conferir se o item existe no chaveiro, use `kcenv list` com o caminho do arquivo.
 
 ## Links
 - Pai: [[MOC-Areas]]
