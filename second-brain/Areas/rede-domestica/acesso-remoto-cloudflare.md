@@ -8,7 +8,7 @@ updated: 2026-12-05
 ---
 # Acesso remoto à rede de casa com Cloudflare Zero Trust
 
-Use o Cloudflare One Client (WARP) no Mac e uma rota privada pelo túnel `bufunfa` para acessar a LAN do Xiaomi (`192.168.31.0/24`) sem encaminhar portas no roteador. O conector `bufunfa-frontend-tunnel-1` já roda no mini-PC, com IP Ethernet reservado em `192.168.31.147`. Consulte os logs com `docker compose logs tunnel` em `/Projects/bufunfa/frontend`. [Guia da Cloudflare](https://developers.cloudflare.com/cloudflare-one/setup/replace-vpn/device-to-network/)
+Use o Cloudflare One Client (WARP) no Mac e uma rota privada pelo túnel `bufunfa` para acessar a LAN do Xiaomi (`192.168.31.0/24`) sem encaminhar portas no roteador. O conector `bufunfa-frontend-cloudflared-1` já roda no mini-PC, com IP Ethernet reservado em `192.168.31.147`. Consulte os logs com `docker compose --profile tunnel logs cloudflared` em `/Projects/bufunfa/frontend`. [Guia da Cloudflare](https://developers.cloudflare.com/cloudflare-one/setup/replace-vpn/device-to-network/)
 
 ## Configuração
 
