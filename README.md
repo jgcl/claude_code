@@ -9,7 +9,7 @@ Este repositório centraliza configurações, scripts locais, notas operacionais
 
 ## Executar o indexador em Docker
 
-Na raiz do repositório, use Docker com o plugin Compose.
+Na raiz do repositório, use Docker com o plugin Compose. Consulte `.env.example` para ajustar o usuário e a origem das notas. O indexador termina após executar o comando e informa falhas pelo código de saída. Os contêineres usam o driver `local` com rotação de três arquivos de até 10 MB por contêiner. Consulte a saída com `docker compose logs`.
 
 ```sh
 mkdir -m 700 -p session_recall_data

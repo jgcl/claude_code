@@ -1,8 +1,15 @@
 name: claude-code-tools
 
+x-logging: &logging
+  driver: local
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
   session-recall:
-    image: python:3.13-slim
+    logging: *logging
+    image: python:3.13-slim@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7
     user: "${SESSION_RECALL_UID:-1000}:${SESSION_RECALL_GID:-1000}"
     environment:
       HOME: /data
