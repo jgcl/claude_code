@@ -1,14 +1,14 @@
 ---
 title: Roteadores da rede doméstica
 aliases: [roteadores, modem da Vivo, modem da Goin, cofres dos roteadores]
-tags: [rede-domestica, roteador, kcenv, dual-wan]
+tags: [rede-domestica, roteador, kcenv, dual-wan, dns, adguard]
 status: active
 created: 2026-12-04
 updated: 2026-12-04
 ---
 # Roteadores da rede doméstica
 
-O Redmi recebe as duas WANs por cabo, uma do roteador da Vivo e outra do roteador da Goin. Os dois roteadores das operadoras mantêm seus próprios Wi-Fi. O plano para cobrir reinícios do Redmi é manter o mini-PC ligado a ele por cabo e usar o Wi-Fi da Goin como reserva.
+O Redmi recebe as duas WANs por cabo, uma do roteador da Vivo e outra do roteador da Goin. Os dois roteadores das operadoras mantêm seus próprios Wi-Fi. O mini-PC usa o cabo do Redmi em `enp2s0` como rota principal (métrica `100`) e o perfil `Goin reserva` em `wlp3s0` como reserva IPv4 (métrica `600`). A conexão automática do perfil Wi-Fi `Auto JOAOGABRIEL2` está desativada no mini-PC para evitar que ele volte à rede do Redmi enquanto a Goin reinicia.
 
 | Entrada no `kcenv` | Equipamento | Firmware | Hardware | Painel local |
 |---|---|---|---|---|
@@ -17,6 +17,15 @@ O Redmi recebe as duas WANs por cabo, uma do roteador da Vivo e outra do roteado
 | `goin` | FiberHome HG6245D, GPON | `RP2661` | `WKE2.094.277A01` | `http://192.168.1.1/` |
 
 Em 2026-12-04, os três painéis aceitaram login com as credenciais cadastradas pelo `kcenv` no Mac. O Redmi aceitou o login por HTTPS. Na Vivo e na Goin, o teste usou HTTP local.
+
+## DNS anunciado pelo DHCP
+
+| Rede | DNS IPv4 primário | DNS IPv4 secundário |
+|---|---|---|
+| Xiaomi | `192.168.31.147` (AdGuard Home no mini-PC) | |
+| Goin | `192.168.1.254` (AdGuard Home via mini-PC) | `192.168.1.1` (resolvedor do modem) |
+
+O DHCP da Goin distribui endereços de `192.168.1.2` a `192.168.1.253`. O perfil `Goin reserva` obtém um IP por DHCP e também tem o endereço fixo `192.168.1.254/24`, fora da faixa. O serviço `goin-dns` em `/Projects/adguard/compose.yaml` recebe DNS em `192.168.1.254:53` por UDP e TCP e encaminha as consultas ao AdGuard Home na rede do Docker. Depois de reiniciar a Goin, a nova concessão do mini-PC trouxe os dois DNS na ordem da tabela. Consultas diretas aos três resolvedores responderam.
 
 ## Credenciais no chaveiro
 
