@@ -7,6 +7,7 @@ Responsabilidades contínuas, sem fim: sistemas que você opera, saúde, finanç
 MOC só pra humanos; o Claude usa `_index.md`.
 
 ## Notas
+- [[acesso-remoto-cloudflare]] — acessar a rede de casa e o mini-PC por SSH via Cloudflare Zero Trust e WARP
 - [[atualizar-python-go]] — como atualizar Python e Go no Mac via Homebrew
 - [[claudinho]] — menu de atalhos no terminal (sessões claude/agy/opencode, pastas, codeburn, cf-tunnel, kcenv)
 - [[kcenv]] — script que move segredos de .env pro Keychain e injeta no runtime
