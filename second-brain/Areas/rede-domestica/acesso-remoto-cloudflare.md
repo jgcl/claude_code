@@ -8,15 +8,24 @@ updated: 2026-12-05
 ---
 # Acesso remoto à rede de casa com Cloudflare Zero Trust
 
-Use o Cloudflare One Client (WARP) no Mac e uma rota privada pelo túnel `bufunfa` para acessar a LAN do Xiaomi (`192.168.31.0/24`) sem encaminhar portas no roteador. O conector `bufunfa-frontend-cloudflared-1` já roda no mini-PC, com IP Ethernet reservado em `192.168.31.147`. Consulte os logs com `docker compose --profile tunnel logs cloudflared` em `/Projects/bufunfa/frontend`. [Guia da Cloudflare](https://developers.cloudflare.com/cloudflare-one/setup/replace-vpn/device-to-network/)
+O túnel `rede-domestica` encaminha a rota privada `192.168.31.0/24` para a LAN do Xiaomi. O conector `rede-domestica-cloudflared-1` roda no mini-PC (`192.168.31.147`) e o time do Cloudflare One Client (WARP) é `jgcl88`, no domínio `jgcl88.cloudflareaccess.com`. [Guia da Cloudflare](https://developers.cloudflare.com/cloudflare-one/setup/replace-vpn/device-to-network/)
 
-## Configuração
+## Conector no mini-PC
 
-1. **Prepare a organização.** Na conta Cloudflare do túnel `bufunfa`, configure o Zero Trust e anote o **Team name**. Em **Team & Resources → Devices → Device profiles → Management → Device enrollment permissions**, crie uma política **Allow** para seu e-mail exato. Use o provedor de login configurado ou habilite **One-time PIN**. [Configuração inicial](https://developers.cloudflare.com/cloudflare-one/setup/) · [Cadastro de dispositivos](https://developers.cloudflare.com/cloudflare-one/team-and-resources/devices/cloudflare-one-client/deployment/device-enrollment/)
-2. **Restrinja o acesso à LAN.** Em **Traffic controls → Traffic settings**, habilite o proxy do Gateway para **TCP**. Em **Traffic controls → Firewall policies → Network**, crie uma política **Allow** com `User Email` igual ao seu e-mail e `Destination IP` em `192.168.31.0/24`. Logo abaixo, coloque uma política **Block** para o mesmo destino. [Políticas de rede](https://developers.cloudflare.com/cloudflare-one/traffic-controls/network-policies/)
-3. **Adicione a rota privada.** Em **Networking → Routes → Create route → Tunnel CIDR**, selecione `bufunfa` e cadastre `192.168.31.0/24` na rede virtual `default`. [Rotas CIDR](https://developers.cloudflare.com/cloudflare-one/networks/routes/add-routes/)
-4. **Configure o Split Tunnel.** Em **Team & Resources → Devices → Device profiles → General profiles**, abra o perfil aplicado ao Mac. Use **Traffic and DNS**. Em **Split Tunnels**, escolha **Include IPs and Domains** e adicione `192.168.31.0/24`, `<team-name>.cloudflareaccess.com` e o domínio do provedor de login, se aplicável. O WARP exclui IPs privados por padrão. [Split Tunnels](https://developers.cloudflare.com/cloudflare-one/team-and-resources/devices/cloudflare-one-client/configure/route-traffic/split-tunnels/)
-5. **Conecte o Mac.** Instale o **Cloudflare One Client**, faça login no Zero Trust com o **Team name** e ative a conexão. [Instalação no Mac](https://developers.cloudflare.com/cloudflare-one/team-and-resources/devices/cloudflare-one-client/deployment/manual-deployment/)
+A rota fica em **Networking → Routes**, na rede virtual `default`. O Compose do conector fica em `/Projects/claude_code/deploy/rede-domestica/compose.yaml` e lê o token de `~/.config/cloudflared/rede-domestica/token`, em um diretório protegido com permissão `0700`. [Rotas CIDR](https://developers.cloudflare.com/cloudflare-one/networks/routes/add-routes/)
+
+```sh
+cd /Projects/claude_code
+docker compose -f deploy/rede-domestica/compose.yaml up -d
+docker compose -f deploy/rede-domestica/compose.yaml logs cloudflared
+```
+
+## Perfil WARP
+
+1. No **Cloudflare One Client**, faça login no time `jgcl88`. A política de cadastro fica em **Team & Resources → Devices → Device profiles → Management → Device enrollment permissions**. [Cadastro de dispositivos](https://developers.cloudflare.com/cloudflare-one/team-and-resources/devices/cloudflare-one-client/deployment/device-enrollment/)
+2. Em **Team & Resources → Devices → Device profiles → General profiles**, abra o perfil aplicado ao Mac. Use **Traffic and DNS**. Em **Split Tunnels**, use **Include IPs and Domains** para incluir `192.168.31.0/24`, `jgcl88.cloudflareaccess.com` e o domínio do provedor de login, se aplicável. Em um perfil **Exclude** já em uso, preserve as demais exclusões e retire apenas `192.168.31.0/24` da faixa que a contém. [Split Tunnels](https://developers.cloudflare.com/cloudflare-one/team-and-resources/devices/cloudflare-one-client/configure/route-traffic/split-tunnels/)
+
+O proxy TCP do Gateway permite restringir a rota com políticas de rede. Para limitar a LAN ao seu e-mail, use uma política **Allow** com `User Email` e `Destination IP` em `192.168.31.0/24`, seguida de **Block** para o mesmo destino. [Políticas de rede](https://developers.cloudflare.com/cloudflare-one/traffic-controls/network-policies/)
 
 ## Teste de fora de casa
 
@@ -28,7 +37,7 @@ ssh gabriel@192.168.31.147
 
 Abra também `http://192.168.31.1/` para testar o painel do Xiaomi pela rota privada. Para usar `ssh dev` sem depender do DNS local, configure `HostName 192.168.31.147` no bloco `Host dev` em `~/.ssh/config`.
 
-Em 2026-12-05, o SSH pelo IP e o conector do túnel `bufunfa` foram verificados na LAN. O teste pelo hotspot ainda precisa ser confirmado.
+Em 2026-12-05, o túnel e a rota estavam ativos. O mini-PC alcançou o SSH e o painel do Xiaomi pela LAN. O ajuste do perfil WARP e o teste externo ficaram pendentes, pois o token usado na API recebeu HTTP 403 nos perfis de dispositivo.
 
 ## Links
 
