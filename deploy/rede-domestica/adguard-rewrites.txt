@@ -1,0 +1,3 @@
+|grafana.joaogabriel.org|$client=192.168.31.0/24,dnsrewrite=192.168.31.147
+|bufunfa.joaogabriel.org|$client=192.168.31.0/24,dnsrewrite=192.168.31.147
+|adguard.joaogabriel.org|$client=192.168.31.0/24,dnsrewrite=192.168.31.147

@@ -14,6 +14,42 @@ services:
         max-size: "10m"
         max-file: "3"
 
+  caddy:
+    build: .
+    profiles: [local-https]
+    ports:
+      - "192.168.31.147:443:443/tcp"
+    networks:
+      - adguard
+      - bufunfa
+      - grafana
+    secrets:
+      - caddy_cloudflare_token
+    volumes:
+      - caddy_data:/data
+    restart: unless-stopped
+    logging:
+      driver: local
+      options:
+        max-size: "10m"
+        max-file: "3"
+
 secrets:
   cloudflared_token:
     file: ${HOME}/.config/cloudflared/rede-domestica/token
+  caddy_cloudflare_token:
+    file: ${HOME}/.config/caddy/rede-domestica/cloudflare-token
+
+volumes:
+  caddy_data:
+
+networks:
+  adguard:
+    name: adguard_default
+    external: true
+  bufunfa:
+    name: bufunfa-proxy
+    external: true
+  grafana:
+    name: home-network-monitoring_default
+    external: true

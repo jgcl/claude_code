@@ -1,0 +1,30 @@
+{
+	admin off
+	auto_https disable_redirects
+	acme_ca https://acme-v02.api.letsencrypt.org/directory
+	acme_dns cloudflare {file./run/secrets/caddy_cloudflare_token}
+
+	servers {
+		protocols h1 h2
+	}
+}
+
+(lan_only) {
+	@outside_lan not remote_ip 192.168.31.0/24
+	respond @outside_lan 403
+}
+
+grafana.joaogabriel.org {
+	import lan_only
+	reverse_proxy grafana:3000
+}
+
+bufunfa.joaogabriel.org {
+	import lan_only
+	reverse_proxy web:80
+}
+
+adguard.joaogabriel.org {
+	import lan_only
+	reverse_proxy adguardhome:80
+}
