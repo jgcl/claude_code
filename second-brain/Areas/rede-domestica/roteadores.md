@@ -4,7 +4,7 @@ aliases: [roteadores, modem da Vivo, modem da Goin, cofres dos roteadores]
 tags: [rede-domestica, roteador, kcenv, dual-wan, dns, adguard]
 status: active
 created: 2026-12-04
-updated: 2026-12-04
+updated: 2026-12-06
 ---
 # Roteadores da rede doméstica
 
@@ -27,6 +27,12 @@ Em 2026-12-04, os três painéis aceitaram login com as credenciais cadastradas 
 
 O DHCP da Goin distribui endereços de `192.168.1.2` a `192.168.1.253`. O perfil `Goin reserva` obtém um IP por DHCP e também tem o endereço fixo `192.168.1.254/24`, fora da faixa. O serviço `goin-dns` em `/Projects/adguard/compose.yaml` recebe DNS em `192.168.1.254:53` por UDP e TCP e encaminha as consultas ao AdGuard Home na rede do Docker. Depois de reiniciar a Goin, a nova concessão do mini-PC trouxe os dois DNS na ordem da tabela. Consultas diretas aos três resolvedores responderam.
 
+## HTTPS local no mini-PC
+
+Na LAN do Xiaomi, o AdGuard aponta `grafana.joaogabriel.org`, `bufunfa.joaogabriel.org` e `adguard.joaogabriel.org` para `192.168.31.147`. O Caddy atende em `443` com certificados do Let's Encrypt. A Goin usa a resolução pública; de fora, os túneis da Cloudflare atendem os mesmos nomes.
+
+Em 2026-12-06, o teste com cada túnel parado confirmou que os três serviços respondem pela LAN com TLS válido. A emissão e a renovação dos certificados dependem do DNS público, mas o HTTPS local funciona com os certificados válidos já armazenados no mini-PC. Veja o [runbook do deploy](../../../deploy/rede-domestica/README.md) para as regras, os contêineres e os testes.
+
 ## Credenciais no chaveiro
 
 Rode `~/Dropbox/claude_code/scripts/salvar-roteador.py` no terminal e selecione o roteador. Escolha **1 (Modem)** para informar IP, usuário e senha do painel ou **2 (Wi-Fi)** para informar o nome da rede (SSID) e a senha. O script recebe esses dados com entrada oculta. Cada cadastro fica no chaveiro da máquina que executou o script, no Keychain no Mac ou no GNOME Keyring no Linux Mint.
@@ -41,4 +47,4 @@ Cada arquivo contém só o nome da variável e `=`. Use `kcenv run <arquivo.env>
 
 ## Links
 - Pai: [[MOC-Areas]]
-- Relacionadas: [[redmi-ax5400]], [[kcenv]]
+- Relacionadas: [[redmi-ax5400]], [[kcenv]], [[acesso-remoto-cloudflare]], [[financeiro2]]

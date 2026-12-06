@@ -22,3 +22,27 @@ done
 ```
 
 No AdGuard Home, acrescente o conteúdo de [adguard-rewrites.txt](adguard-rewrites.txt) em **Filtros → Regras de filtragem personalizadas**. Confirme que os três domínios resolvem para `192.168.31.147` via DNS do Xiaomi e abra os serviços por HTTPS. Para reverter, remova as linhas desse arquivo do AdGuard, confirme a resolução pública e pare o serviço com `docker compose stop caddy`.
+
+## Validar sem os túneis
+
+1. De um cliente no Wi-Fi do Xiaomi, confirme que o AdGuard retorna `192.168.31.147` na consulta `A` e não retorna um `AAAA` público. Por exemplo, para o Grafana:
+
+   ```sh
+   dig @192.168.31.147 grafana.joaogabriel.org A +short
+   dig @192.168.31.147 grafana.joaogabriel.org AAAA +short
+   curl -fsS -o /dev/null -w '%{http_code} %{remote_ip}\n' \
+     https://grafana.joaogabriel.org/api/health
+   ```
+
+2. No mini-PC, pare só o contêiner `cloudflared` do serviço testado. Mantenha o Caddy, o AdGuard Home e o túnel privado `rede-domestica-cloudflared-1` ativos.
+3. Repita o teste pela LAN sem forçar o IP. Compare com o caminho público e religue o conector após o teste. Confirme que a URL pública voltou a responder.
+
+| Serviço | Conector público | Rota de teste pela LAN |
+|---|---|---|
+| Grafana | `home-network-monitoring-cloudflared-1` | `/login` e `/api/health` |
+| Bufunfa | `bufunfa-frontend-cloudflared-1` | `/` e `/healthz` |
+| AdGuard | `adguard-cloudflared-1` | `/login.html` |
+
+Em 2026-12-06, com cada conector parado separadamente, as rotas da tabela responderam `200` pela LAN com TLS válido. O caminho público retornou `502` e voltou a responder `200` após religar cada conector. Sem sessão, `/api/accounts` no Bufunfa e `/control/status` no AdGuard responderam `401` pela LAN.
+
+O Caddy usa a Cloudflare apenas para o desafio DNS-01 do Let's Encrypt. O volume `caddy_data` permite servir os certificados válidos durante uma queda de internet. Um novo login do Bufunfa via Google ainda depende de internet.
