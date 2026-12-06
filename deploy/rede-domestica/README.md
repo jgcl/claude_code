@@ -46,3 +46,7 @@ No AdGuard Home, acrescente o conteúdo de [adguard-rewrites.txt](adguard-rewrit
 Em 2026-12-06, com cada conector parado separadamente, as rotas da tabela responderam `200` pela LAN com TLS válido. O caminho público retornou `502` e voltou a responder `200` após religar cada conector. Sem sessão, `/api/accounts` no Bufunfa e `/control/status` no AdGuard responderam `401` pela LAN.
 
 O Caddy usa a Cloudflare apenas para o desafio DNS-01 do Let's Encrypt. O volume `caddy_data` permite servir os certificados válidos durante uma queda de internet. Um novo login do Bufunfa via Google ainda depende de internet.
+
+### Chrome mostra `Error 1033` mesmo na LAN
+
+Se o `curl` conecta a `192.168.31.147`, mas o Chrome mostra `Error 1033` da Cloudflare, confira **Usar DNS seguro** em `chrome://settings/security`. Um provedor público configurado no Chrome, como `chrome.cloudflare-dns.com`, ignora as respostas locais do AdGuard. Desative essa opção para testar com o DNS do sistema e recarregue os endereços. Se o Chrome ainda reutilizar o endereço antigo, limpe o cache em `chrome://net-internals/#dns` e as conexões em `chrome://net-internals/#sockets`, ou reinicie o navegador.

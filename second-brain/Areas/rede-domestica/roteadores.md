@@ -33,6 +33,8 @@ Na LAN do Xiaomi, o AdGuard aponta `grafana.joaogabriel.org`, `bufunfa.joaogabri
 
 Em 2026-12-06, o teste com cada túnel parado confirmou que os três serviços respondem pela LAN com TLS válido. A emissão e a renovação dos certificados dependem do DNS público, mas o HTTPS local funciona com os certificados válidos já armazenados no mini-PC. Veja o [runbook do deploy](../../../deploy/rede-domestica/README.md) para as regras, os contêineres e os testes.
 
+No mesmo dia, o Chrome mostrou `Error 1033` para os três domínios com os túneis parados: estava configurado para usar DNS seguro da Cloudflare, ignorando o AdGuard. Para testar pelo DNS da LAN, desative **Usar DNS seguro** em `chrome://settings/security`.
+
 ## Credenciais no chaveiro
 
 Rode `~/Dropbox/claude_code/scripts/salvar-roteador.py` no terminal e selecione o roteador. Escolha **1 (Modem)** para informar IP, usuário e senha do painel ou **2 (Wi-Fi)** para informar o nome da rede (SSID) e a senha. O script recebe esses dados com entrada oculta. Cada cadastro fica no chaveiro da máquina que executou o script, no Keychain no Mac ou no GNOME Keyring no Linux Mint.
