@@ -33,7 +33,7 @@ Na LAN do Xiaomi, o AdGuard aponta `grafana.joaogabriel.org`, `bufunfa.joaogabri
 
 Em 2026-12-06, o teste com cada túnel parado confirmou que os três serviços respondem pela LAN com TLS válido. A emissão e a renovação dos certificados dependem do DNS público, mas o HTTPS local funciona com os certificados válidos já armazenados no mini-PC. Veja o [runbook do deploy](../../../deploy/rede-domestica/README.md) para as regras, os contêineres e os testes.
 
-No mesmo dia, o Chrome mostrou `Error 1033` para os três domínios com os túneis parados: estava configurado para usar DNS seguro da Cloudflare, ignorando o AdGuard. Para testar pelo DNS da LAN, desative **Usar DNS seguro** em `chrome://settings/security`.
+No mesmo dia, o Chrome mostrou `Error 1033` para os três domínios com os túneis parados: estava configurado para usar DNS seguro da Cloudflare, ignorando o AdGuard. Em `chrome://settings/security`, selecione **OS default (when available)** em **Usar DNS seguro**. Em um perfil temporário com essa opção, o Chrome recebeu `200` dos três serviços por `192.168.31.147`.
 
 ## Credenciais no chaveiro
 
