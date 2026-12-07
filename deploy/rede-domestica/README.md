@@ -1,6 +1,6 @@
 # Acesso local aos serviços
 
-O Caddy serve HTTPS em `192.168.31.147:443` para a LAN do Xiaomi. Ele alcança Grafana, Bufunfa, AdGuard e Jellyfin pelas redes Docker desses serviços, que precisam existir antes de subir o Caddy. Crie a rede `jellyfin-proxy` conforme o README em `/Projects/jellyfin` no mini-PC. O painel do AdGuard também está disponível diretamente na porta `80`. A rede Goin usa a resolução pública pelo proxy DNS de `192.168.1.254`.
+O Caddy serve HTTPS em `192.168.31.147:443` para a LAN do Xiaomi. Ele alcança Grafana, Bufunfa, AdGuard, Jellyfin e os serviços de pedidos pelas redes Docker correspondentes, que precisam existir antes de subir o Caddy. Crie as redes `jellyfin-proxy` e `jellyfin_automation` conforme o README em `/Projects/jellyfin` no mini-PC. O painel do AdGuard também está disponível diretamente na porta `80`. A rede Goin usa a resolução pública pelo proxy DNS de `192.168.1.254`.
 
 No mini-PC, salve um token com `Zone:DNS:Edit` e `Zone:Zone:Read`, restrito a `joaogabriel.org`, em `~/.config/caddy/rede-domestica/cloudflare-token` com permissão `0600`. O volume `caddy_data` guarda os certificados e as chaves entre recriações do contêiner. Mantenha esse volume para o acesso durante quedas de internet.
 
@@ -43,6 +43,7 @@ No AdGuard Home, acrescente o conteúdo de [adguard-rewrites.txt](adguard-rewrit
 | Bufunfa | `bufunfa-frontend-cloudflared-1` | `/` e `/healthz` |
 | AdGuard | `adguard-cloudflared-1` | `/login.html` |
 | Jellyfin | `jellyfin-cloudflared-1` | `/health` |
+| Seerr, Sonarr, Radarr, Prowlarr e qBittorrent | nenhum | `/` |
 
 Em 2026-12-06, com cada conector de Grafana, Bufunfa e AdGuard parado separadamente, as rotas desses serviços responderam `200` pela LAN com TLS válido. O caminho público retornou `502` e voltou a responder `200` após religar cada conector. Sem sessão, `/api/accounts` no Bufunfa e `/control/status` no AdGuard responderam `401` pela LAN.
 

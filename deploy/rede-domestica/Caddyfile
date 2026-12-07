@@ -33,3 +33,28 @@ jellyfin.joaogabriel.org {
 	import lan_only
 	reverse_proxy jellyfin:8096
 }
+
+seerr.joaogabriel.org {
+	import lan_only
+	reverse_proxy seerr:5055
+}
+
+sonarr.joaogabriel.org {
+	import lan_only
+	reverse_proxy sonarr:8989
+}
+
+radarr.joaogabriel.org {
+	import lan_only
+	reverse_proxy radarr:7878
+}
+
+prowlarr.joaogabriel.org {
+	import lan_only
+	reverse_proxy prowlarr:9696
+}
+
+qbittorrent.joaogabriel.org {
+	import lan_only
+	reverse_proxy qbittorrent:8082
+}

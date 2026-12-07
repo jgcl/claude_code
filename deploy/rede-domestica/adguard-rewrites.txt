@@ -2,3 +2,8 @@
 |bufunfa.joaogabriel.org|$client=192.168.31.0/24,dnsrewrite=192.168.31.147
 |adguard.joaogabriel.org|$client=192.168.31.0/24,dnsrewrite=192.168.31.147
 |jellyfin.joaogabriel.org|$client=192.168.31.0/24,dnsrewrite=192.168.31.147
+|seerr.joaogabriel.org|$client=192.168.31.0/24,dnsrewrite=192.168.31.147
+|sonarr.joaogabriel.org|$client=192.168.31.0/24,dnsrewrite=192.168.31.147
+|radarr.joaogabriel.org|$client=192.168.31.0/24,dnsrewrite=192.168.31.147
+|prowlarr.joaogabriel.org|$client=192.168.31.0/24,dnsrewrite=192.168.31.147
+|qbittorrent.joaogabriel.org|$client=192.168.31.0/24,dnsrewrite=192.168.31.147

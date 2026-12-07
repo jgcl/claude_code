@@ -24,6 +24,7 @@ services:
       - bufunfa
       - grafana
       - jellyfin
+      - jellyfin-automation
     secrets:
       - caddy_cloudflare_token
     volumes:
@@ -56,4 +57,7 @@ networks:
     external: true
   jellyfin:
     name: jellyfin-proxy
+    external: true
+  jellyfin-automation:
+    name: jellyfin_automation
     external: true
