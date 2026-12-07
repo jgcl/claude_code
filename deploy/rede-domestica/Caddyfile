@@ -28,3 +28,8 @@ adguard.joaogabriel.org {
 	import lan_only
 	reverse_proxy adguardhome:80
 }
+
+jellyfin.joaogabriel.org {
+	import lan_only
+	reverse_proxy jellyfin:8096
+}

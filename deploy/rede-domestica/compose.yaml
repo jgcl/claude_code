@@ -23,6 +23,7 @@ services:
       - adguard
       - bufunfa
       - grafana
+      - jellyfin
     secrets:
       - caddy_cloudflare_token
     volumes:
@@ -52,4 +53,7 @@ networks:
     external: true
   grafana:
     name: home-network-monitoring_default
+    external: true
+  jellyfin:
+    name: jellyfin-proxy
     external: true

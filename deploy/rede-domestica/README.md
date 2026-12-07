@@ -1,6 +1,6 @@
 # Acesso local aos serviços
 
-O Caddy serve HTTPS em `192.168.31.147:443` para a LAN do Xiaomi. Ele alcança Grafana, Bufunfa e AdGuard pelas redes Docker desses serviços, que precisam existir antes de subir o Caddy. O painel do AdGuard também está disponível diretamente na porta `80`. A rede Goin usa a resolução pública pelo proxy DNS de `192.168.1.254`.
+O Caddy serve HTTPS em `192.168.31.147:443` para a LAN do Xiaomi. Ele alcança Grafana, Bufunfa, AdGuard e Jellyfin pelas redes Docker desses serviços, que precisam existir antes de subir o Caddy. Crie a rede `jellyfin-proxy` conforme o README em `/Projects/jellyfin` no mini-PC. O painel do AdGuard também está disponível diretamente na porta `80`. A rede Goin usa a resolução pública pelo proxy DNS de `192.168.1.254`.
 
 No mini-PC, salve um token com `Zone:DNS:Edit` e `Zone:Zone:Read`, restrito a `joaogabriel.org`, em `~/.config/caddy/rede-domestica/cloudflare-token` com permissão `0600`. O volume `caddy_data` guarda os certificados e as chaves entre recriações do contêiner. Mantenha esse volume para o acesso durante quedas de internet.
 
@@ -14,14 +14,14 @@ docker compose logs caddy
 De um cliente na LAN, confira os certificados antes de ajustar o DNS.
 
 ```sh
-for host in grafana bufunfa adguard; do
+for host in grafana bufunfa adguard jellyfin; do
   domain="$host.joaogabriel.org"
   curl -fsS -o /dev/null -w '%{http_code}\n' \
     --resolve "$domain:443:192.168.31.147" "https://$domain/"
 done
 ```
 
-No AdGuard Home, acrescente o conteúdo de [adguard-rewrites.txt](adguard-rewrites.txt) em **Filtros → Regras de filtragem personalizadas**. Confirme que os três domínios resolvem para `192.168.31.147` via DNS do Xiaomi e abra os serviços por HTTPS. Para reverter, remova as linhas desse arquivo do AdGuard, confirme a resolução pública e pare o serviço com `docker compose stop caddy`.
+No AdGuard Home, acrescente o conteúdo de [adguard-rewrites.txt](adguard-rewrites.txt) em **Filtros → Regras de filtragem personalizadas**. Confirme que os domínios resolvem para `192.168.31.147` via DNS do Xiaomi e abra os serviços por HTTPS. Para reverter, remova as linhas desse arquivo do AdGuard, confirme a resolução pública e pare o serviço com `docker compose stop caddy`.
 
 ## Validar sem os túneis
 
@@ -42,8 +42,9 @@ No AdGuard Home, acrescente o conteúdo de [adguard-rewrites.txt](adguard-rewrit
 | Grafana | `home-network-monitoring-cloudflared-1` | `/login` e `/api/health` |
 | Bufunfa | `bufunfa-frontend-cloudflared-1` | `/` e `/healthz` |
 | AdGuard | `adguard-cloudflared-1` | `/login.html` |
+| Jellyfin | `jellyfin-cloudflared-1` | `/health` |
 
-Em 2026-12-06, com cada conector parado separadamente, as rotas da tabela responderam `200` pela LAN com TLS válido. O caminho público retornou `502` e voltou a responder `200` após religar cada conector. Sem sessão, `/api/accounts` no Bufunfa e `/control/status` no AdGuard responderam `401` pela LAN.
+Em 2026-12-06, com cada conector de Grafana, Bufunfa e AdGuard parado separadamente, as rotas desses serviços responderam `200` pela LAN com TLS válido. O caminho público retornou `502` e voltou a responder `200` após religar cada conector. Sem sessão, `/api/accounts` no Bufunfa e `/control/status` no AdGuard responderam `401` pela LAN.
 
 O Caddy usa a Cloudflare apenas para o desafio DNS-01 do Let's Encrypt. O volume `caddy_data` permite servir os certificados válidos durante uma queda de internet. Um novo login do Bufunfa via Google ainda depende de internet.
 
