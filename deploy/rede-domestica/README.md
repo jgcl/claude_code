@@ -1,6 +1,6 @@
 # Acesso local aos serviços
 
-O Caddy serve HTTPS em `192.168.31.147:443` para a LAN do Xiaomi. Ele alcança Grafana, Bufunfa, AdGuard, Jellyfin e os serviços de pedidos pelas redes Docker correspondentes, que precisam existir antes de subir o Caddy. Crie as redes `jellyfin-proxy` e `jellyfin_automation` conforme o README em `/Projects/jellyfin` no mini-PC. O painel do AdGuard também está disponível diretamente na porta `80`. A rede Goin usa a resolução pública pelo proxy DNS de `192.168.1.254`.
+O Caddy serve HTTPS em `192.168.31.147:443` para a LAN do Xiaomi. Ele alcança Grafana, Bufunfa, AdGuard e os serviços de mídia pelas redes Docker correspondentes, que precisam existir antes de subir o Caddy. As redes externas de mídia são `media-automation`, usada nas integrações, e `jellyfin-proxy`, usada pelo Caddy para o Jellyfin. Crie as duas com `docker network create <rede>` se ainda não existirem. Os serviços de mídia têm Composes e túneis próprios em `/Projects/<serviço>` no MiniPC. A biblioteca e os downloads ficam em `/Projects/media`. O painel do AdGuard também está disponível diretamente na porta `80`. A rede Goin usa a resolução pública pelo proxy DNS de `192.168.1.254`.
 
 No mini-PC, salve um token com `Zone:DNS:Edit` e `Zone:Zone:Read`, restrito a `joaogabriel.org`, em `~/.config/caddy/rede-domestica/cloudflare-token` com permissão `0600`. O volume `caddy_data` guarda os certificados e as chaves entre recriações do contêiner. Mantenha esse volume para o acesso durante quedas de internet.
 
@@ -33,7 +33,7 @@ Guarde o token de execução do túnel em `~/.config/cloudflared/minipc/token`, 
 docker compose up -d --build caddy minipc-tunnel
 ```
 
-O `minipc-status` testa os serviços por HTTP dentro do Docker a cada 30 segundos. O painel também marca os links restritos à LAN. Para validar de um cliente na LAN, use `dig @192.168.31.147 minipc.joaogabriel.org A +short` e consulte `https://minipc.joaogabriel.org/api/status`. Para validar o caminho público, use a mesma URL com a resolução de um DNS público.
+O `minipc-status` testa os serviços por HTTP dentro do Docker a cada 30 segundos. O painel marca os serviços que pedem login do Cloudflare Access fora da LAN. Para validar de um cliente na LAN, use `dig @192.168.31.147 minipc.joaogabriel.org A +short` e consulte `https://minipc.joaogabriel.org/api/status`. Para validar o caminho público, use a mesma URL com a resolução de um DNS público.
 
 ## Validar sem os túneis
 
@@ -54,8 +54,10 @@ O `minipc-status` testa os serviços por HTTP dentro do Docker a cada 30 segundo
 | Grafana | `home-network-monitoring-cloudflared-1` | `/login` e `/api/health` |
 | Bufunfa | `bufunfa-frontend-cloudflared-1` | `/` e `/healthz` |
 | AdGuard | `adguard-cloudflared-1` | `/login.html` |
-| Jellyfin | `jellyfin-cloudflared-1` | `/health` |
-| Seerr, Sonarr, Radarr, Prowlarr e qBittorrent | nenhum | `/` |
+| Jellyfin | `jellyfin-cloudflared` | `/health` |
+| Seerr | `seerr-cloudflared` | `/api/v1/status` |
+| Sonarr, Radarr e Prowlarr | `sonarr-cloudflared`, `radarr-cloudflared`, `prowlarr-cloudflared` | `/ping` |
+| qBittorrent | `qbittorrent-cloudflared` | `/` |
 
 Em 2026-12-06, com cada conector de Grafana, Bufunfa e AdGuard parado separadamente, as rotas desses serviços responderam `200` pela LAN com TLS válido. O caminho público retornou `502` e voltou a responder `200` após religar cada conector. Sem sessão, `/api/accounts` no Bufunfa e `/control/status` no AdGuard responderam `401` pela LAN.
 

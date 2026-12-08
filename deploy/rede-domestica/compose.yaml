@@ -23,8 +23,8 @@ services:
       - adguard
       - bufunfa
       - grafana
-      - jellyfin
-      - jellyfin-automation
+      - jellyfin-proxy
+      - media-automation
       - minipc-tunnel
     depends_on:
       - minipc-status
@@ -52,8 +52,7 @@ services:
       - adguard
       - bufunfa
       - grafana
-      - jellyfin
-      - jellyfin-automation
+      - media-automation
     restart: unless-stopped
 
   minipc-tunnel:
@@ -94,9 +93,9 @@ networks:
   grafana:
     name: home-network-monitoring_default
     external: true
-  jellyfin:
+  jellyfin-proxy:
     name: jellyfin-proxy
     external: true
-  jellyfin-automation:
-    name: jellyfin_automation
+  media-automation:
+    name: media-automation
     external: true

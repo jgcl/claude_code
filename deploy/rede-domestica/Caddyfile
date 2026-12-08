@@ -60,7 +60,7 @@ adguard.joaogabriel.org {
 
 jellyfin.joaogabriel.org {
 	import lan_only
-	reverse_proxy jellyfin:8096
+	reverse_proxy jellyfin-origin:8096
 }
 
 seerr.joaogabriel.org {
