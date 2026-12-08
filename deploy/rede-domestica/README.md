@@ -23,6 +23,18 @@ done
 
 No AdGuard Home, acrescente o conteúdo de [adguard-rewrites.txt](adguard-rewrites.txt) em **Filtros → Regras de filtragem personalizadas**. Confirme que os domínios resolvem para `192.168.31.147` via DNS do Xiaomi e abra os serviços por HTTPS. Para reverter, remova as linhas desse arquivo do AdGuard, confirme a resolução pública e pare o serviço com `docker compose stop caddy`.
 
+## Painel do MiniPC
+
+O painel está em `https://minipc.joaogabriel.org`. Na LAN do Xiaomi, o AdGuard aponta esse domínio para o Caddy local. Fora da LAN, o túnel dedicado `minipc` encaminha o domínio para `http://caddy:8080` com o host `minipc.joaogabriel.org`. A porta `8080` fica na rede Docker. No DNS público da Cloudflare, o CNAME de `minipc` aponta para o túnel com o proxy habilitado.
+
+Guarde o token de execução do túnel em `~/.config/cloudflared/minipc/token`, com permissão `0444` para o usuário do conector conseguir ler o arquivo montado. Proteja o diretório `minipc` com permissão `0700`. Para subir o painel e o conector, execute no diretório deste Compose.
+
+```sh
+docker compose up -d --build caddy minipc-tunnel
+```
+
+O `minipc-status` testa os serviços por HTTP dentro do Docker a cada 30 segundos. O painel também marca os links restritos à LAN. Para validar de um cliente na LAN, use `dig @192.168.31.147 minipc.joaogabriel.org A +short` e consulte `https://minipc.joaogabriel.org/api/status`. Para validar o caminho público, use a mesma URL com a resolução de um DNS público.
+
 ## Validar sem os túneis
 
 1. De um cliente no Wi-Fi do Xiaomi, confirme que o AdGuard retorna `192.168.31.147` na consulta `A` e não retorna um `AAAA` público. Por exemplo, para o Grafana:

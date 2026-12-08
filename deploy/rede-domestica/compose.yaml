@@ -25,10 +25,45 @@ services:
       - grafana
       - jellyfin
       - jellyfin-automation
+      - minipc-tunnel
+    depends_on:
+      - minipc-status
     secrets:
       - caddy_cloudflare_token
     volumes:
       - caddy_data:/data
+      - minipc_status:/srv/minipc-status:ro
+    restart: unless-stopped
+    logging:
+      driver: local
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  minipc-status:
+    image: python:3.13-slim@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7
+    profiles: [local-https]
+    command: [python, -B, /app/check.py]
+    read_only: true
+    volumes:
+      - ./minipc/check.py:/app/check.py:ro
+      - minipc_status:/status
+    networks:
+      - adguard
+      - bufunfa
+      - grafana
+      - jellyfin
+      - jellyfin-automation
+    restart: unless-stopped
+
+  minipc-tunnel:
+    image: cloudflare/cloudflared:2026.12.0@sha256:cfe98613e211b393c5dd7dfd7adc4d302a16d87d7601b5f193edf343cc1e0254
+    profiles: [minipc-public]
+    command: [tunnel, --no-autoupdate, run, --token-file, /run/secrets/minipc_tunnel_token]
+    secrets:
+      - minipc_tunnel_token
+    networks:
+      - minipc-tunnel
     restart: unless-stopped
     logging:
       driver: local
@@ -41,11 +76,15 @@ secrets:
     file: ${HOME}/.config/cloudflared/rede-domestica/token
   caddy_cloudflare_token:
     file: ${HOME}/.config/caddy/rede-domestica/cloudflare-token
+  minipc_tunnel_token:
+    file: ${HOME}/.config/cloudflared/minipc/token
 
 volumes:
   caddy_data:
+  minipc_status:
 
 networks:
+  minipc-tunnel:
   adguard:
     name: adguard_default
     external: true

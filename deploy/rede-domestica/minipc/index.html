@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MiniPC · Serviços</title>
+  <style>
+    :root { color-scheme: dark; font: 100%/1.55 system-ui, sans-serif; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #101820; color: #edf3f5; }
+    main { width: min(100% - 2rem, 69rem); margin: 0 auto; padding: clamp(2rem, 6vw, 4.5rem) 0; }
+    h1, h2, h3, p { margin: 0; }
+    h1 { font-size: clamp(2.65rem, 7vw, 4.5rem); letter-spacing: -.055em; line-height: 1.05; }
+    h2 { font-size: 1.4rem; letter-spacing: -.02em; }
+    h3 { font-size: 1.16rem; }
+    p { color: #b9c7cf; }
+    header p { margin-top: .85rem; }
+    section { margin-top: 2.25rem; }
+    section > p { max-width: 52rem; margin-top: .35rem; }
+    ul { list-style: none; padding: 0; margin: .9rem 0 0; display: grid; gap: .85rem; }
+    li { display: flex; flex-direction: column; gap: .65rem; padding: 1.1rem; border: 1px solid #334450; border-radius: .75rem; background: #17232d; }
+    .card-heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .25rem .5rem; }
+    .status { font-size: .875rem; color: #b9c7cf; display: inline-flex; align-items: center; gap: .42rem; }
+    .status::before { content: ""; width: .55rem; height: .55rem; border-radius: 50%; background: currentColor; }
+    .status[data-state="online"] { color: #85e6a5; }
+    .status[data-state="offline"] { color: #ff9a9a; }
+    .card-footer { display: flex; align-items: center; gap: .75rem; margin-top: auto; padding-top: .2rem; }
+    .card-footer a { color: #a9d9ff; font-weight: 650; text-underline-offset: .2em; }
+    .local { color: #b9c7cf; font-size: .875rem; }
+    a:focus-visible { outline: 2px solid #a9d9ff; outline-offset: .25rem; border-radius: .125rem; }
+    @media (min-width: 38rem) { ul { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (min-width: 61rem) { ul { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>MiniPC</h1>
+      <p>Os indicadores mostram se cada serviço responde no MiniPC. Links marcados com <strong>Rede local</strong> exigem acesso à rede de casa.</p>
+    </header>
+
+    <section aria-labelledby="geral">
+      <h2 id="geral">Rede e ferramentas</h2>
+      <ul>
+        <li>
+          <div class="card-heading"><h3>Grafana</h3><span class="status" data-service="grafana">Verificando</span></div>
+          <p>Painéis para acompanhar a saúde da rede e do servidor. Use para ver gráficos de latência, disponibilidade e consumo de recursos ao longo do tempo.</p>
+          <div class="card-footer"><a href="https://grafana.joaogabriel.org/">Abrir Grafana</a></div>
+        </li>
+        <li>
+          <div class="card-heading"><h3>AdGuard Home</h3><span class="status" data-service="adguard">Verificando</span></div>
+          <p>Servidor DNS da casa. Traduz nomes de sites em endereços, pode bloquear domínios de anúncios e rastreadores e direciona os domínios dos serviços para o MiniPC na rede local.</p>
+          <div class="card-footer"><a href="https://adguard.joaogabriel.org/">Abrir AdGuard Home</a></div>
+        </li>
+        <li>
+          <div class="card-heading"><h3>Bufunfa</h3><span class="status" data-service="bufunfa">Verificando</span></div>
+          <p>Aplicativo de finanças pessoais. Use para registrar e consultar movimentações e acompanhar suas contas em um só lugar.</p>
+          <div class="card-footer"><a href="https://bufunfa.joaogabriel.org/">Abrir Bufunfa</a></div>
+        </li>
+      </ul>
+    </section>
+
+    <section aria-labelledby="midia">
+      <h2 id="midia">Filmes e séries</h2>
+      <p>Peça no Seerr. Sonarr ou Radarr encontram o título nas fontes configuradas no Prowlarr e enviam o torrent ao qBittorrent. Quando termina, eles organizam o arquivo na biblioteca. Você assiste no Jellyfin.</p>
+      <ul>
+        <li>
+          <div class="card-heading"><h3>Jellyfin</h3><span class="status" data-service="jellyfin">Verificando</span></div>
+          <p>Servidor de streaming da sua biblioteca. Mostra os filmes e séries que já estão no MiniPC, com capas, sinopses e progresso de reprodução. É onde você dá o play.</p>
+          <div class="card-footer"><a href="https://jellyfin.joaogabriel.org/">Abrir Jellyfin</a></div>
+        </li>
+        <li>
+          <div class="card-heading"><h3>Seerr</h3><span class="status" data-service="seerr">Verificando</span></div>
+          <p>Catálogo para descobrir e pedir filmes e séries. Indica o que já está no Jellyfin e encaminha os pedidos de filmes ao Radarr e os de séries ao Sonarr.</p>
+          <div class="card-footer"><a href="https://seerr.joaogabriel.org/">Abrir Seerr</a><span class="local">Rede local</span></div>
+        </li>
+        <li>
+          <div class="card-heading"><h3>Sonarr</h3><span class="status" data-service="sonarr">Verificando</span></div>
+          <p>Cuida das séries. Acompanha temporadas e episódios, pede o download dos que faltam e organiza os arquivos na pasta de séries para o Jellyfin ler.</p>
+          <div class="card-footer"><a href="https://sonarr.joaogabriel.org/login">Abrir Sonarr</a><span class="local">Rede local</span></div>
+        </li>
+        <li>
+          <div class="card-heading"><h3>Radarr</h3><span class="status" data-service="radarr">Verificando</span></div>
+          <p>Cuida dos filmes. Procura versões que atendem à sua preferência de qualidade, envia o download e importa o arquivo pronto para a pasta de filmes.</p>
+          <div class="card-footer"><a href="https://radarr.joaogabriel.org/login">Abrir Radarr</a><span class="local">Rede local</span></div>
+        </li>
+        <li>
+          <div class="card-heading"><h3>Prowlarr</h3><span class="status" data-service="prowlarr">Verificando</span></div>
+          <p>Centraliza os indexadores, que são as fontes pesquisadas por Sonarr e Radarr. Você configura essas fontes uma vez no Prowlarr e ele mantém os dois aplicativos sincronizados.</p>
+          <div class="card-footer"><a href="https://prowlarr.joaogabriel.org/login">Abrir Prowlarr</a><span class="local">Rede local</span></div>
+        </li>
+        <li>
+          <div class="card-heading"><h3>qBittorrent</h3><span class="status" data-service="qbittorrent">Verificando</span></div>
+          <p>Cliente que baixa e compartilha arquivos pelo protocolo BitTorrent. Use o painel web para acompanhar a fila, a velocidade e o progresso dos downloads.</p>
+          <div class="card-footer"><a href="https://qbittorrent.joaogabriel.org/">Abrir qBittorrent</a><span class="local">Rede local</span></div>
+        </li>
+      </ul>
+    </section>
+  </main>
+
+  <script>
+    const indicators = document.querySelectorAll('[data-service]');
+
+    async function refreshStatus() {
+      let services;
+      try {
+        const response = await fetch('/api/status', { signal: AbortSignal.timeout(5000) });
+        if (!response.ok) throw new Error('Status indisponível');
+        const snapshot = await response.json();
+        if (Date.now() / 1000 - snapshot.checkedAt < 90) services = snapshot.services;
+      } catch {
+        // Cada cartão mostra que não há uma checagem recente.
+      }
+
+      for (const indicator of indicators) {
+        const online = services?.[indicator.dataset.service];
+        indicator.dataset.state = online === true ? 'online' : online === false ? 'offline' : 'unknown';
+        indicator.textContent = online === true ? 'Disponível' : online === false ? 'Fora do ar' : 'Sem status';
+      }
+    }
+
+    refreshStatus();
+    setInterval(refreshStatus, 15000);
+  </script>
+</body>
+</html>
