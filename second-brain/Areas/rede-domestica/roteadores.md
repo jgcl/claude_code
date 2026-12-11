@@ -30,7 +30,7 @@ Em 2026-12-11, o painel da Vivo mostrou **Servidor DNS Específico** desativado.
 
 - [ ] Testar o DNS de reserva `1.1.1.1` na LAN do Redmi. Em `/Projects/adguard` no mini-PC, parar o AdGuard Home com `docker compose stop adguardhome`, verificar a abertura de um domínio externo fora do cache num cliente com a concessão atual e religar com `docker compose start adguardhome`.
 
-A Goin estava desligada na conferência de 2026-12-11. O DHCP da Goin distribui endereços de `192.168.1.2` a `192.168.1.253`. O perfil `Goin reserva` obtém um IP por DHCP e também tem o endereço fixo `192.168.1.254/24`, fora da faixa. O serviço `goin-dns` em `/Projects/adguard/compose.yaml` recebe DNS em `192.168.1.254:53` por UDP e TCP e encaminha as consultas ao AdGuard Home na rede do Docker. Depois de reiniciar a Goin, a nova concessão do mini-PC trouxe os dois DNS na ordem da tabela. Consultas diretas aos três resolvedores responderam.
+A Goin estava desligada na conferência de 2026-12-11. O DHCP da Goin distribui endereços de `192.168.1.2` a `192.168.1.253`. O perfil `Goin reserva` obtém um IP por DHCP e também tem o endereço fixo `192.168.1.254/24`, fora da faixa. O serviço `goin-dns` em `/Projects/adguard/docker-compose.yml` recebe DNS em `192.168.1.254:53` por UDP e TCP e encaminha as consultas ao AdGuard Home na rede do Docker. Depois de reiniciar a Goin, a nova concessão do mini-PC trouxe os dois DNS na ordem da tabela. Consultas diretas aos três resolvedores responderam.
 
 ## HTTPS local no mini-PC
 

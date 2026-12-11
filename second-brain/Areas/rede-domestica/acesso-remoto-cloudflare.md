@@ -4,7 +4,7 @@ aliases: [VPN de casa, SSH remoto no mini-PC, WARP para a rede doméstica]
 tags: [rede-domestica, cloudflare, vpn, ssh]
 status: active
 created: 2026-12-05
-updated: 2026-12-05
+updated: 2026-12-11
 ---
 # Acesso remoto à rede de casa com Cloudflare Zero Trust
 
@@ -12,12 +12,12 @@ O túnel `rede-domestica` encaminha a rota privada `192.168.31.0/24` para a LAN 
 
 ## Conector no mini-PC
 
-A rota fica em **Networking → Routes**, na rede virtual `default`. O Compose do conector fica em `/Projects/claude_code/deploy/rede-domestica/compose.yaml` e lê o token de `~/.config/cloudflared/rede-domestica/token`, em um diretório protegido com permissão `0700`. [Rotas CIDR](https://developers.cloudflare.com/cloudflare-one/networks/routes/add-routes/)
+A rota fica em **Networking → Routes**, na rede virtual `default`. O Compose do conector fica em `/Projects/claude_code/deploy/rede-domestica/docker-compose.yml` e lê o token de `~/.config/cloudflared/rede-domestica/token`, em um diretório protegido com permissão `0700`. [Rotas CIDR](https://developers.cloudflare.com/cloudflare-one/networks/routes/add-routes/)
 
 ```sh
 cd /Projects/claude_code
-docker compose -f deploy/rede-domestica/compose.yaml up -d
-docker compose -f deploy/rede-domestica/compose.yaml logs cloudflared
+docker compose -f deploy/rede-domestica/docker-compose.yml up -d
+docker compose -f deploy/rede-domestica/docker-compose.yml logs cloudflared
 ```
 
 ## Perfil WARP
