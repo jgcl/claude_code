@@ -4,7 +4,7 @@ aliases: [roteadores, modem da Vivo, modem da Goin, cofres dos roteadores]
 tags: [rede-domestica, roteador, kcenv, dual-wan, dns, adguard]
 status: active
 created: 2026-12-04
-updated: 2026-12-06
+updated: 2026-12-11
 ---
 # Roteadores da rede doméstica
 
@@ -22,10 +22,15 @@ Em 2026-12-04, os três painéis aceitaram login com as credenciais cadastradas 
 
 | Rede | DNS IPv4 primário | DNS IPv4 secundário |
 |---|---|---|
-| Xiaomi | `192.168.31.147` (AdGuard Home no mini-PC) | |
+| Xiaomi | `192.168.31.147` (AdGuard Home no mini-PC) | `1.1.1.1` (Cloudflare) |
+| Vivo | `192.168.15.1` (resolvedor do modem em modo automático) | |
 | Goin | `192.168.1.254` (AdGuard Home via mini-PC) | `192.168.1.1` (resolvedor do modem) |
 
-O DHCP da Goin distribui endereços de `192.168.1.2` a `192.168.1.253`. O perfil `Goin reserva` obtém um IP por DHCP e também tem o endereço fixo `192.168.1.254/24`, fora da faixa. O serviço `goin-dns` em `/Projects/adguard/compose.yaml` recebe DNS em `192.168.1.254:53` por UDP e TCP e encaminha as consultas ao AdGuard Home na rede do Docker. Depois de reiniciar a Goin, a nova concessão do mini-PC trouxe os dois DNS na ordem da tabela. Consultas diretas aos três resolvedores responderam.
+Em 2026-12-11, o painel da Vivo mostrou **Servidor DNS Específico** desativado. O Redmi usava `192.168.15.1` como DNS na WAN da Vivo. No Wi-Fi do Redmi, a concessão do Mac trouxe os dois DNS da tabela. Grafana, Bufunfa e AdGuard responderam por HTTPS em `192.168.31.147`.
+
+- [ ] Testar o DNS de reserva `1.1.1.1` na LAN do Redmi. Em `/Projects/adguard` no mini-PC, parar o AdGuard Home com `docker compose stop adguardhome`, verificar a abertura de um domínio externo fora do cache num cliente com a concessão atual e religar com `docker compose start adguardhome`.
+
+A Goin estava desligada na conferência de 2026-12-11. O DHCP da Goin distribui endereços de `192.168.1.2` a `192.168.1.253`. O perfil `Goin reserva` obtém um IP por DHCP e também tem o endereço fixo `192.168.1.254/24`, fora da faixa. O serviço `goin-dns` em `/Projects/adguard/compose.yaml` recebe DNS em `192.168.1.254:53` por UDP e TCP e encaminha as consultas ao AdGuard Home na rede do Docker. Depois de reiniciar a Goin, a nova concessão do mini-PC trouxe os dois DNS na ordem da tabela. Consultas diretas aos três resolvedores responderam.
 
 ## HTTPS local no mini-PC
 
