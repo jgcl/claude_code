@@ -1,6 +1,6 @@
 # Acesso local aos serviços
 
-O Caddy serve HTTPS em `192.168.31.147:443` para a LAN do Xiaomi. Ele alcança Grafana, Bufunfa, AdGuard e os serviços de mídia pelas redes Docker correspondentes, que precisam existir antes de subir o Caddy. As redes externas de mídia são `media-automation`, usada nas integrações, e `jellyfin-proxy`, usada pelo Caddy para o Jellyfin. Crie as duas com `docker network create <rede>` se ainda não existirem. Os serviços de mídia têm Composes e túneis próprios em `/Projects/<serviço>` no MiniPC. A biblioteca e os downloads ficam em `/Projects/media`. O painel do AdGuard também está disponível diretamente na porta `80`. A rede Goin usa a resolução pública pelo proxy DNS de `192.168.1.254`.
+O Caddy serve HTTPS em `192.168.31.147:443` para a LAN do Xiaomi. Ele alcança Grafana, Bufunfa, AdGuard e os serviços de mídia pelas redes Docker correspondentes, que precisam existir antes de subir o Caddy. As redes externas de mídia são `media-automation`, usada nas integrações, e `jellyfin-proxy`, usada pelo Caddy para o Jellyfin. Crie as duas com `docker network create <rede>` se ainda não existirem. Os serviços de mídia compartilham [um Compose e um túnel](https://github.com/jgcl/media) em `/Projects/media` no MiniPC. A biblioteca e os downloads ficam em `/Projects/media/data`. O painel do AdGuard também está disponível diretamente na porta `80`. A rede Goin usa a resolução pública pelo proxy DNS de `192.168.1.254`.
 
 No mini-PC, salve um token com `Zone:DNS:Edit` e `Zone:Zone:Read`, restrito a `joaogabriel.org`, em `~/.config/caddy/rede-domestica/cloudflare-token` com permissão `0600`. O volume `caddy_data` guarda os certificados e as chaves entre recriações do contêiner. Mantenha esse volume para o acesso durante quedas de internet.
 
@@ -46,7 +46,7 @@ O `minipc-status` testa os serviços por HTTP dentro do Docker a cada 30 segundo
      https://grafana.joaogabriel.org/api/health
    ```
 
-2. No mini-PC, pare só o contêiner `cloudflared` do serviço testado. Mantenha o Caddy, o AdGuard Home e o túnel privado `rede-domestica-cloudflared-1` ativos.
+2. No mini-PC, pare o conector da tabela. O `media-cloudflared` atende aos seis domínios de mídia. Mantenha o Caddy, o AdGuard Home e o túnel privado `rede-domestica-cloudflared-1` ativos.
 3. Repita o teste pela LAN sem forçar o IP. Compare com o caminho público e religue o conector após o teste. Confirme que a URL pública voltou a responder.
 
 | Serviço | Conector público | Rota de teste pela LAN |
@@ -54,10 +54,10 @@ O `minipc-status` testa os serviços por HTTP dentro do Docker a cada 30 segundo
 | Grafana | `home-network-monitoring-cloudflared-1` | `/login` e `/api/health` |
 | Bufunfa | `bufunfa-frontend-cloudflared-1` | `/` e `/healthz` |
 | AdGuard | `adguard-cloudflared-1` | `/login.html` |
-| Jellyfin | `jellyfin-cloudflared` | `/health` |
-| Seerr | `seerr-cloudflared` | `/api/v1/status` |
-| Sonarr, Radarr e Prowlarr | `sonarr-cloudflared`, `radarr-cloudflared`, `prowlarr-cloudflared` | `/ping` |
-| qBittorrent | `qbittorrent-cloudflared` | `/` |
+| Jellyfin | `media-cloudflared` | `/health` |
+| Seerr | `media-cloudflared` | `/api/v1/status` |
+| Sonarr, Radarr e Prowlarr | `media-cloudflared` | `/ping` |
+| qBittorrent | `media-cloudflared` | `/` |
 
 Em 2026-12-06, com cada conector de Grafana, Bufunfa e AdGuard parado separadamente, as rotas desses serviços responderam `200` pela LAN com TLS válido. O caminho público retornou `502` e voltou a responder `200` após religar cada conector. Sem sessão, `/api/accounts` no Bufunfa e `/control/status` no AdGuard responderam `401` pela LAN.
 
