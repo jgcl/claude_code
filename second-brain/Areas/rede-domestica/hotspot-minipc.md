@@ -28,9 +28,15 @@ O procedimento anterior para voltar ao Wi-Fi 5 em 5 GHz está na revisão `317c5
 - Wi-Fi 6 admite 80 MHz em 5 GHz. Em 2,4 GHz, a largura máxima é 40 MHz e a coexistência pode reduzi-la para 20 MHz, como neste teste. Em 5 GHz, `NO-IR` impede o AP de iniciar transmissões, incluindo os beacons. A AX210 anuncia suporte a HE em modo AP, mas o canal 149 foi bloqueado no teste com `hostapd`. A causa de o `wpa_supplicant` ter conseguido iniciar no mesmo canal ainda precisa ser explicada. [Larguras de canal](https://www.intel.com/content/www/us/en/support/articles/000005725/network-and-i-o/wireless-networking.html) · [Regras regulatórias do Linux](https://wireless.docs.kernel.org/en/latest/en/developers/regulatory/processing_rules.html)
 - No pacote Ubuntu `2:2.10-21ubuntu0.4` instalado no minipc, `debian/config/wpasupplicant/linux` inclui `CONFIG_AP=y` e `CONFIG_IEEE80211AC=y` e omite `CONFIG_IEEE80211AX`. Já `debian/config/hostapd/linux` inclui `CONFIG_IEEE80211AX=y`. O código upstream 2.10 condiciona os elementos HE dos beacons à opção de compilação. Uma compilação separada do `wpa_supplicant` com essa opção ainda precisa ser testada em modo AP, em 5 GHz a 80 MHz. [Pacote-fonte do Ubuntu](https://archive.ubuntu.com/ubuntu/pool/main/w/wpa/wpa_2.10-21ubuntu0.4.debian.tar.xz) · [Código-fonte upstream 2.10](https://w1.fi/releases/wpa_supplicant-2.10.tar.gz)
 
-## Ativação em 5 GHz a 80 MHz
+## Dica do handoff para 5 GHz a 80 MHz
 
-O handoff `AX210-hostapd-handoff.md` mostrou como preparar a AX210 com uma varredura em modo cliente e usar uma interface virtual para o AP. No início da retomada havia duas interfaces em modo `managed` e nenhuma transmitia, apesar de o `hostapd` antigo informar `state=ENABLED`. Parei as três unidades temporárias, coloquei `wlp3s0` em modo `managed` e administrativamente ativa, rodei `iw dev wlp3s0 scan` e confirmei `BR` no domínio global e no PHY. Os canais 149, 153, 157 e 161 estavam disponíveis para o bloco de 80 MHz. Reaproveitei a `wlap0` que já existia e deixei o `hostapd` levantar a interface. Ele iniciou no canal 149 com centro em 5775 MHz. [Interfaces virtuais no Linux](https://wireless.docs.kernel.org/en/latest/en/users/documentation/iw/vif.html)
+O procedimento veio de `~/Downloads/AX210-hostapd-handoff.md`.
+
+1. Com o AP parado, coloque `wlp3s0` em modo `managed` e deixe a interface administrativamente ativa. Execute `iw dev wlp3s0 scan` e confirme `BR` no domínio global e no `phy0 (self-managed)`. Confira em `iw phy phy0 info` se os canais 149, 153, 157 e 161 estão liberados para formar o bloco de 80 MHz.
+2. Mantenha `wlp3s0` ativa. Crie `wlap0` com `iw dev wlp3s0 interface add wlap0 type __ap` se estiver ausente e deixe a interface virtual fora do gerenciamento do NetworkManager durante o teste. Deixe o `hostapd` levantar `wlap0`. A tentativa anterior de levantar `wlap0` manualmente antes do `hostapd` terminou com `RTNETLINK answers: Device or resource busy`.
+3. Inicie o `hostapd` em `wlap0` no canal 149 com os segmentos centrais de VHT e HE em 155. O teste usou o domínio `BR` que o firmware já aplicava. O procedimento completo está em [Ativar](#ativar). [Interfaces virtuais no Linux](https://wireless.docs.kernel.org/en/latest/en/users/documentation/iw/vif.html)
+
+No início da retomada havia duas interfaces em modo `managed` e nenhuma transmitia, apesar de o `hostapd` antigo informar `state=ENABLED`. Parei as três unidades temporárias, confirmei `BR` após a varredura e reaproveitei `wlap0`. O AP iniciou no canal 149 com centro em 5775 MHz.
 
 Usei o SSID, a senha e a sub-rede `10.42.0.0/24` do hotspot existente. Removi de `wlap0` o endereço `10.43.0.1/24` que sobrou do laboratório e movi o gateway, DHCP e as regras temporárias de encaminhamento para `wlap0`. O uplink continuou pela Ethernet `enp2s0`. Os três serviços ficaram ativos e o Mac detectou `ax=true` no canal 149.
 
@@ -216,6 +222,16 @@ sudo iptables -w 5 -nvL MINIPC_WIFI_TEST
 
 Os três serviços devem aparecer como `active`. Confira `state=ENABLED`, `ieee80211ax=1`, `channel 149` e `width: 80 MHz`. Em um cliente Wi-Fi 6 conectado e trocando tráfego, procure `HE-MCS`. Confira `DHCPACK` após o cliente obter IP e os contadores nas duas regras `ACCEPT` após abrir um site.
 
+## Clientes conectados
+
+No minipc, execute o [script do repositório](../../../scripts/minipc-wifi-clientes.py).
+
+```bash
+sudo /Projects/claude_code/scripts/minipc-wifi-clientes.py
+```
+
+O script encontra as interfaces em modo AP e lista as estações conectadas com MAC e sinal. O IPv4 e o nome são exibidos quando há uma concessão válida em `/run/minipc-wifi-dhcp/leases`. `sudo` permite ler esse arquivo. Para ver detalhes do enlace, use `sudo iw dev wlap0 station dump`.
+
 ## Desativar
 
 Parar a unidade do AP também encerra DHCP e NAT e remove as regras temporárias. Depois, remova a interface virtual dedicada ao hotspot e devolva `wlp3s0` ao NetworkManager.
@@ -232,6 +248,10 @@ nmcli -f DEVICE,TYPE,STATE,CONNECTION device status
 ```
 
 O NetworkManager volta a poder usar `Goin reserva` quando a rede estiver disponível.
+
+## 2,4 GHz e 5 GHz simultâneos
+
+O minipc tem um rádio Wi-Fi, a AX210 (`phy0`). Na combinação que admite modo AP, `iw phy phy0 info` informa `#{ AP, P2P-client, P2P-GO } <= 1` e `#channels <= 1`. A `wlap0` compartilha o rádio da `wlp3s0`. Para manter um AP em 2,4 GHz e outro em 5 GHz ao mesmo tempo, é preciso um segundo rádio com suporte a modo AP Wi-Fi 6 na banda correspondente. [Combinações de interfaces no kernel](https://www.kernel.org/doc/html/latest/driver-api/80211/cfg80211.html#c.ieee80211_iface_combination)
 
 ## Links
 
