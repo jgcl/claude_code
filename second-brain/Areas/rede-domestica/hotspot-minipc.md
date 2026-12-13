@@ -232,7 +232,7 @@ sudo /Projects/claude_code/scripts/minipc-wifi-clientes.py
 
 O script encontra as interfaces em modo AP e lista as estações conectadas com MAC e sinal. O IPv4 e o nome são exibidos quando há uma concessão válida em `/run/minipc-wifi-dhcp/leases`. `sudo` permite ler esse arquivo. Para ver detalhes do enlace, use `sudo iw dev wlap0 station dump`.
 
-O painel `https://minipc.joaogabriel.org/` mostra o SSID, a banda, o canal e os clientes no acesso pela LAN do Xiaomi. `minipc-wifi-status.timer` atualiza o arquivo `/var/lib/minipc-wifi-status/wifi.json` no host a cada 15 segundos, e o Caddy local serve a consulta em `/api/wifi`. O túnel público bloqueia essa rota. A instalação está no [README do painel](../../../deploy/rede-domestica/README.md#wi-fi-e-clientes-conectados).
+O painel `https://minipc.joaogabriel.org/` mostra o SSID, a banda, o canal e os clientes. Pela LAN do Xiaomi, o Caddy local serve a consulta em `/api/wifi`. Pelo túnel público, use **Entrar com Cloudflare Access para ver o Wi-Fi** com a conta do proprietário. O conector valida o JWT do Access antes de encaminhar essa rota. `minipc-wifi-status.timer` atualiza `/var/lib/minipc-wifi-status/wifi.json` no host a cada 15 segundos. A instalação está no [README do painel](../../../deploy/rede-domestica/README.md#wi-fi-e-clientes-conectados).
 
 ## Desativar
 

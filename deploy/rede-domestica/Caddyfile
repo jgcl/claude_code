@@ -32,16 +32,20 @@
 	respond 404
 }
 
+(minipc_wifi) {
+	handle /api/wifi {
+		header Cache-Control "no-store"
+		header X-Content-Type-Options "nosniff"
+		root * /srv/minipc-wifi-status
+		rewrite * /wifi.json
+		file_server
+	}
+}
+
 minipc.joaogabriel.org {
 	route {
 		import lan_only
-		handle /api/wifi {
-			header Cache-Control "no-store"
-			header X-Content-Type-Options "nosniff"
-			root * /srv/minipc-wifi-status
-			rewrite * /wifi.json
-			file_server
-		}
+		import minipc_wifi
 		import minipc
 	}
 }
@@ -50,6 +54,18 @@ http://minipc.joaogabriel.org:8080 {
 	route {
 		respond /api/wifi 403
 		import minipc
+	}
+}
+
+http://minipc.joaogabriel.org:8081 {
+	route {
+		@wifi_login {
+			path /api/wifi
+			query login=1
+		}
+		redir @wifi_login "/#wifi-heading" 303
+		import minipc_wifi
+		respond 404
 	}
 }
 
