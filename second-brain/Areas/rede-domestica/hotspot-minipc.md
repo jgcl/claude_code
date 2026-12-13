@@ -20,6 +20,13 @@ A rede `MiniPC-5G-Test` usa `hostapd` e a Intel AX210 em `wlp3s0`, com WPA2 e Wi
 
 O procedimento anterior para voltar ao Wi-Fi 5 em 5 GHz está na revisão `317c51d` desta nota. Desative o hotspot atual antes de usar aquele procedimento.
 
+## Desempenho após a migração
+
+- O celular obteve IP por DHCP, navegou e negociou `HE-MCS`. O usuário relatou cerca de 35 Mbps no Wi-Fi 6 do minipc, contra 100 a 200 Mbps no perfil anterior de Wi-Fi 5 em 5 GHz a 80 MHz. No próprio minipc, o Fast.com terminou em 580 Mbps de download pela Ethernet. [Fast.com](https://fast.com/)
+- Alterei temporariamente o canal de 6 para 1, mantendo 20 MHz. Usei `hostapd_cli -p /run/minipc-wifi-test -i wlp3s0 chan_switch 5 2412 center_freq1=2412 bandwidth=20 ht he`. Sem `ht he`, a primeira troca apareceu como `20 MHz (no HT)` em `iw`, o que corrigi antes do teste do celular. No canal 1, o usuário mediu até 33 Mbps de download no Fast.com.
+- Testei o canal 1 com `ht_capab=[HT40+]`. O `hostapd` registrou `20/40 MHz operation not permitted on channel pri=1 sec=5 based on overlapping BSSes` e iniciou a 20 MHz. Restaurei o canal 6 a 20 MHz. As unidades do AP, DHCP e NAT voltaram a ficar ativas.
+- Wi-Fi 6 admite 80 MHz em 5 GHz. Em 2,4 GHz, a largura máxima é 40 MHz e a coexistência pode reduzi-la para 20 MHz, como neste teste. Em 5 GHz, `NO-IR` impede o AP de iniciar transmissões, incluindo os beacons. A AX210 anuncia suporte a HE em modo AP, mas o canal 149 foi bloqueado no teste com `hostapd`. A diferença de comportamento em relação ao `wpa_supplicant`, que operava em 5 GHz no mesmo canal, ainda precisa ser explicada. [Larguras de canal](https://www.intel.com/content/www/us/en/support/articles/000005725/network-and-i-o/wireless-networking.html) · [Regras regulatórias do Linux](https://wireless.docs.kernel.org/en/latest/en/developers/regulatory/processing_rules.html)
+
 ## Ativar
 
 Abra um terminal no mini-PC ou conecte por `ssh dev` pela Ethernet. Enquanto `wlp3s0` estiver em modo AP, o perfil `Goin reserva` fica indisponível. O procedimento pede a senha WPA2 com entrada oculta e cria a configuração em `/run`.
