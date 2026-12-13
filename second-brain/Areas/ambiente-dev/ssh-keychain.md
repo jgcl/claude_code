@@ -38,6 +38,12 @@ Host *
 
 Para uso pelo Codex no Mac, cadastre a senha da conta Linux em um item genérico no chaveiro **login**, seguindo o cadastro do Redmi. Abra **Acesso às Chaves**, selecione **login** e pressione `⌘N`. Use `minipc-gabriel` como nome do item e `gabriel` como conta. Digite a senha diretamente na janela. Se o macOS pedir autorização para ler o item, aprove uma vez para a operação atual. [Controle de acesso do Keychain](https://support.apple.com/en-gb/guide/mac-help/kychn002/26/mac/26)
 
+Pelo Terminal do Mac, rode o comando abaixo. `-w` no fim abre o prompt com entrada oculta e `-T ""` evita conceder acesso automático ao executável que cria o item. O cadastro usa o chaveiro padrão do Mac.
+
+```bash
+/usr/bin/security add-generic-password -a gabriel -s minipc-gabriel -T "" -w
+```
+
 Confira a existência do item pelo código de saída, com `0` indicando que foi encontrado.
 
 ```bash
