@@ -8,7 +8,7 @@ updated: 2026-12-13
 ---
 # Hotspot Wi-Fi no mini-PC
 
-A rede `MiniPC-5G-Test` usa `hostapd` e a Intel AX210 na interface virtual `wlap0`, com WPA2 e Wi-Fi 6 (802.11ax) em 5 GHz, canal 149 e 80 MHz. A interface original `wlp3s0` fica administrativamente ativa em modo cliente para a varredura regulatória. A troca manteve o SSID e a senha para os dispositivos com a rede salva. O gateway é `10.42.0.1/24` e a internet sai pela Ethernet `enp2s0`. O DHCP entrega endereços de `10.42.0.20` a `10.42.0.120` e anuncia `1.1.1.1` e `1.0.0.1` como DNS. As três unidades do systemd são temporárias. Após reiniciar, use o procedimento de ativação novamente.
+A rede `MiniPC-5G-Test` usa `hostapd` e a Intel AX210 na interface virtual `wlap0`, com WPA3-Personal exclusivo e Wi-Fi 6 (802.11ax) em 5 GHz, canal 149 e 80 MHz. A interface original `wlp3s0` fica administrativamente ativa em modo cliente para a varredura regulatória. O SSID e a senha foram mantidos na migração para WPA3. O gateway é `10.42.0.1/24` e a internet sai pela Ethernet `enp2s0`. O DHCP entrega endereços de `10.42.0.20` a `10.42.0.120` e anuncia `1.1.1.1` e `1.0.0.1` como DNS. As três unidades do systemd são temporárias. Após reiniciar, use o procedimento de ativação novamente.
 
 ## Migração de 2026-12-13
 
@@ -44,9 +44,15 @@ O Galaxy recebeu `10.42.0.37` por DHCP, ficou autorizado com a flag `[HE]` e reg
 
 Para voltar temporariamente a 2,4 GHz, desative o hotspot atual e use o procedimento da revisão `ba0c039`.
 
+## WPA3-Personal exclusivo
+
+Em 2026-12-13, migrei o hotspot de WPA2-Personal para WPA3-Personal exclusivo com SAE e proteção obrigatória de quadros de gerenciamento (PMF). A configuração ativa em `/run/minipc-wifi-test/hostapd.conf` usa `wpa=2` para RSN, `wpa_key_mgmt=SAE`, `ieee80211w=2`, `sae_pwe=2` e CCMP. O arquivo temporário tem permissão `0600`.
+
+Após ajustar o arquivo ativo, enviei `SIGHUP` ao processo principal de `minipc-wifi-test.service` com `systemctl kill --kill-whom=main --signal=HUP minipc-wifi-test.service`. No hostapd 2.10, esse sinal relê o arquivo e `hostapd_cli reload` reaplica a configuração em memória. O `hostapd_cli get_config` retornou `key_mgmt=SAE`, as unidades de AP, DHCP e NAT ficaram ativas e o Mac detectou WPA3-Personal no canal 149.
+
 ## Ativar
 
-Abra um terminal no mini-PC ou conecte por `ssh dev` pela Ethernet. Enquanto `wlp3s0` estiver dedicada à preparação do hotspot, o perfil `Goin reserva` fica indisponível. O procedimento pede a senha WPA2 com entrada oculta e cria a configuração em `/run`. O firmware precisa manter o domínio `BR` e autorizar os quatro canais do bloco de 80 MHz.
+Abra um terminal no mini-PC ou conecte por `ssh dev` pela Ethernet. Enquanto `wlp3s0` estiver dedicada à preparação do hotspot, o perfil `Goin reserva` fica indisponível. O procedimento pede a senha do hotspot com entrada oculta e cria a configuração em `/run`. O firmware precisa manter o domínio `BR` e autorizar os quatro canais do bloco de 80 MHz.
 
 ```bash
 sudo bash <<'HOTSPOT'
@@ -57,6 +63,9 @@ ap_ready() {
         awk -F= '$1 == "state" && $2 == "ENABLED" { active = 1 }
             $1 == "ieee80211ax" && $2 == "1" { ax = 1 }
             END { exit !(active && ax) }' &&
+        /usr/sbin/hostapd_cli -p /run/minipc-wifi-test -i wlap0 get_config 2>/dev/null |
+        grep -Eq '^key_mgmt=SAE[[:space:]]*$' &&
+        grep -qx 'ieee80211w=2' /run/minipc-wifi-test/hostapd.conf &&
         iw dev wlap0 info | awk '
             $1 == "type" && $2 == "AP" { ap = 1 }
             /channel 149 \(5745 MHz\), width: 80 MHz, center1: 5775 MHz/ { channel = 1 }
@@ -64,7 +73,7 @@ ap_ready() {
 }
 
 if systemctl is-active --quiet minipc-wifi-test.service; then
-    ap_ready || { echo 'Unidade ativa sem AP de 80 MHz. Use Desativar e tente de novo.' >&2; exit 1; }
+    ap_ready || { echo 'Unidade ativa sem WPA3 exclusivo ou sem AP de 80 MHz. Use Desativar e tente de novo.' >&2; exit 1; }
     for unit in internet dhcp; do systemctl is-active "minipc-wifi-$unit.service"; done
     echo 'Hotspot já ativo no canal 149 a 80 MHz.'
     exit 0
@@ -81,12 +90,13 @@ if iw dev wlap0 info >/dev/null 2>&1; then
     '
 fi
 
-IFS= read -r -s -p 'Senha WPA2 do hotspot (8 a 63 caracteres): ' passphrase < /dev/tty
+IFS= read -r -s -p 'Senha do hotspot (8 a 63 bytes): ' passphrase < /dev/tty
 printf '\n' > /dev/tty
-psk=$(wpa_passphrase MiniPC-5G-Test <<< "$passphrase" |
-    sed -nE 's/^[[:space:]]*psk=([[:xdigit:]]{64})$/\1/p')
-unset passphrase
-[[ "$psk" =~ ^[[:xdigit:]]{64}$ ]]
+passphrase_bytes=$(printf '%s' "$passphrase" | wc -c)
+if (( passphrase_bytes < 8 || passphrase_bytes > 63 )); then
+    echo 'A senha precisa ter de 8 a 63 bytes.' >&2
+    exit 1
+fi
 
 created_wlap0=0
 rollback() {
@@ -140,11 +150,13 @@ he_oper_chwidth=1
 he_oper_centr_freq_seg0_idx=155
 auth_algs=1
 wpa=2
-wpa_key_mgmt=WPA-PSK
+wpa_key_mgmt=SAE
+ieee80211w=2
+sae_pwe=2
 rsn_pairwise=CCMP
-wpa_psk=$psk
+wpa_passphrase=$passphrase
 CONF
-unset psk
+unset passphrase
 
 systemd-run --collect --unit=minipc-wifi-test --property=Type=exec \
     --property=RuntimeDirectory=minipc-wifi-test --property=RuntimeDirectoryMode=0700 \
@@ -213,6 +225,8 @@ No Galaxy, conecte a `MiniPC-5G-Test`. Se o perfil tiver o IP fixo do teste ante
 ```bash
 systemctl is-active minipc-wifi-test.service minipc-wifi-internet.service minipc-wifi-dhcp.service
 sudo hostapd_cli -p /run/minipc-wifi-test -i wlap0 status | grep -E '^(state|freq|channel|ieee80211ax)='
+sudo hostapd_cli -p /run/minipc-wifi-test -i wlap0 get_config | grep '^key_mgmt='
+sudo grep '^ieee80211w=' /run/minipc-wifi-test/hostapd.conf
 iw dev wlap0 info
 ip -br -4 addr show dev wlap0
 sudo iw dev wlap0 station dump | grep -E 'bitrate:|authorized:'
@@ -220,7 +234,7 @@ journalctl -b -u minipc-wifi-dhcp.service --no-pager -g 'DHCPACK'
 sudo iptables -w 5 -nvL MINIPC_WIFI_TEST
 ```
 
-Os três serviços devem aparecer como `active`. Confira `state=ENABLED`, `ieee80211ax=1`, `channel 149` e `width: 80 MHz`. Em um cliente Wi-Fi 6 conectado e trocando tráfego, procure `HE-MCS`. Confira `DHCPACK` após o cliente obter IP e os contadores nas duas regras `ACCEPT` após abrir um site.
+Os três serviços devem aparecer como `active`. Confira `state=ENABLED`, `key_mgmt=SAE`, `ieee80211w=2`, `ieee80211ax=1`, `channel 149` e `width: 80 MHz`. Em um cliente Wi-Fi 6 conectado e trocando tráfego, procure `HE-MCS`. Confira `DHCPACK` após o cliente obter IP e os contadores nas duas regras `ACCEPT` após abrir um site.
 
 ## Clientes conectados
 
