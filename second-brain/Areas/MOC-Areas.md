@@ -10,6 +10,7 @@ MOC só pra humanos; o Claude usa `_index.md`.
 - [[acesso-remoto-cloudflare]] — acessar a rede de casa e o mini-PC por SSH via Cloudflare Zero Trust e WARP
 - [[atualizar-python-go]] — como atualizar Python e Go no Mac via Homebrew
 - [[claudinho]] — menu de atalhos no terminal (sessões claude/agy/opencode, pastas, codeburn, cf-tunnel, kcenv)
+- [[hotspot-minipc]] — ativar e desativar o hotspot do mini-PC com DHCP e internet pela Ethernet
 - [[kcenv]] — script que move segredos de .env pro Keychain e injeta no runtime
 - [[opencode-cli-config]] — settings da CLI do opencode em cli.json (desligar abas persistentes)
 - [[opencode-le-claude-md]] — como o opencode lê o CLAUDE.md global (instructions) e o AGENTS.md
