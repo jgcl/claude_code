@@ -8,7 +8,17 @@ updated: 2026-12-13
 ---
 # Hotspot Wi-Fi no mini-PC
 
-A rede `MiniPC-5G-Test` usa a Intel AX210 em `wlp3s0`, com WPA2, 5 GHz, canal 149 e 80 MHz. O gateway é `10.42.0.1/24` e a internet sai pela Ethernet `enp2s0`. O DHCP entrega endereços de `10.42.0.20` a `10.42.0.120` e anuncia `1.1.1.1` e `1.0.0.1` como DNS. As três unidades do systemd são temporárias. Após reiniciar, use o procedimento de ativação novamente.
+A rede `MiniPC-5G-Test` usa `hostapd` e a Intel AX210 em `wlp3s0`, com WPA2 e Wi-Fi 6 (802.11ax) em 2,4 GHz, canal 6 e 20 MHz. A troca manteve o SSID e a senha para os dispositivos com a rede salva. O gateway é `10.42.0.1/24` e a internet sai pela Ethernet `enp2s0`. O DHCP entrega endereços de `10.42.0.20` a `10.42.0.120` e anuncia `1.1.1.1` e `1.0.0.1` como DNS. As três unidades do systemd são temporárias. Após reiniciar, use o procedimento de ativação novamente.
+
+## Migração de 2026-12-13
+
+1. Acessei o minipc como `gabriel` por SSH. Como `dev` não resolvia no Mac, usei `ssh -o HostName=192.168.31.147 -o StrictHostKeyChecking=yes gabriel@dev`. A autenticação de `sudo` veio do item `minipc-gabriel` do Keychain do Mac, por pipe.
+2. Com Linux Mint 22.3, kernel `7.0.0-44-generic` e `hostapd` 2.10, `iw phy phy0 info` apresentou `HE Iftypes: AP, P2P-GO` na banda de 5 GHz. O AP que rodava com `wpa_supplicant` usava o canal 149 a 80 MHz. A varredura do Mac identificou `802.11ac` e a estação ligada ao AP reportou `VHT-MCS`.
+3. Reduzi a permissão da configuração antiga `/tmp/wpa-ap.conf` de `0644` para `0600`. Derivei a PSK usada pelo `hostapd` da senha já configurada, pelo stdin de `wpa_passphrase`. A nova configuração ficou em `/run/minipc-wifi-test/hostapd.conf`, com permissão `0600`. Na primeira troca, `systemctl show` tentou reabrir o fragmento transitório já removido e interrompeu o procedimento. Para retomar, passei a esperar pela remoção dos arquivos de `/run/systemd/transient/` e só parei unidades que ainda existiam.
+4. Testei `hostapd` no canal 149 a 80 MHz com `ieee80211ax=1`, `ht_capab=[HT40+]`, `vht_oper_chwidth=1` e `he_oper_chwidth=1`, com segmento central 155 para VHT e HE. O `hostapd` registrou o bloqueio reportado pelo driver como `Frequency 5745 (primary) not allowed for AP mode, flags: 0x20053 NO-IR`. O erro se repetiu usando o domínio BR já aplicado, inclusive após `iw dev wlp3s0 scan freq 5745 5765 5785 5805 passive`. Entre os testes, restaurei o AP, DHCP e NAT com `wpa_supplicant`. [Documentação do driver iwlwifi](https://wireless.docs.kernel.org/en/latest/en/users/drivers/iwlwifi.html)
+5. Ativei `hostapd` no canal 6 a 20 MHz e recriei as unidades temporárias de DHCP e NAT. `hostapd_cli` retornou `state=ENABLED` e `ieee80211ax=1`. Uma varredura independente com CoreWLAN no Mac retornou `canal=6 ax=true ac=false`. O `dnsmasq` escutava na porta 67 em `wlp3s0`, e as regras de NAT, encaminhamento e isolamento da LAN estavam presentes. Nenhum dispositivo estava associado durante a checagem final, portanto a obtenção de IP e a navegação por um cliente ficaram pendentes.
+
+O procedimento anterior para voltar ao Wi-Fi 5 em 5 GHz está na revisão `317c51d` desta nota. Desative o hotspot atual antes de usar aquele procedimento.
 
 ## Ativar
 
@@ -36,7 +46,11 @@ unset passphrase
 
 rollback() {
     systemctl stop minipc-wifi-test.service 2>/dev/null || true
-    rm -f /run/minipc-wifi-test/wpa_supplicant.conf
+    rm -f /run/minipc-wifi-test/hostapd.conf
+    if iw dev wlp3s0 info | grep -Eq '^[[:space:]]*type AP$'; then
+        ip link set wlp3s0 down
+        iw dev wlp3s0 set type managed
+    fi
     nmcli device set wlp3s0 managed yes
 }
 trap rollback EXIT
@@ -49,35 +63,30 @@ fi
 ip link set wlp3s0 up
 
 phy=$(iw dev wlp3s0 info | awk '$1 == "wiphy" { print "phy" $2 }')
-channels_allowed() {
-    iw phy "$phy" info | awk '
-        $2 ~ /^(5745|5765|5785|5805)\.0$/ && !/no IR|disabled|radar detection/ { ++allowed }
-        END { exit allowed != 4 }
-    '
-}
-if ! channels_allowed; then
-    iw dev wlp3s0 scan passive >/dev/null
-    channels_allowed || { echo 'O driver não liberou o bloco do canal 149.' >&2; exit 1; }
-fi
+iw phy "$phy" info | awk '
+    $2 == "2437.0" && !/no IR|disabled|radar detection/ { allowed = 1 }
+    END { exit !allowed }
+'
 
 umask 077
 install -d -m 0700 /run/minipc-wifi-test
-cat > /run/minipc-wifi-test/wpa_supplicant.conf <<CONF
+cat > /run/minipc-wifi-test/hostapd.conf <<CONF
+interface=wlp3s0
+driver=nl80211
 ctrl_interface=/run/minipc-wifi-test
-ap_scan=1
-country=BR
-network={
-    ssid="MiniPC-5G-Test"
-    mode=2
-    frequency=5745
-    key_mgmt=WPA-PSK
-    proto=RSN
-    pairwise=CCMP
-    psk=$psk
-    ht40=1
-    max_oper_chwidth=1
-    vht_center_freq1=5775
-}
+ssid=MiniPC-5G-Test
+country_code=BR
+ieee80211d=1
+hw_mode=g
+channel=6
+wmm_enabled=1
+ieee80211n=1
+ieee80211ax=1
+auth_algs=1
+wpa=2
+wpa_key_mgmt=WPA-PSK
+rsn_pairwise=CCMP
+wpa_psk=$psk
 CONF
 unset psk
 
@@ -85,16 +94,23 @@ systemd-run --collect --unit=minipc-wifi-test --property=Type=exec \
     --property=RuntimeDirectory=minipc-wifi-test --property=RuntimeDirectoryMode=0700 \
     --property='ExecStartPre=/usr/sbin/ip -4 address replace 10.42.0.1/24 dev wlp3s0' \
     --property='ExecStopPost=-/usr/sbin/ip -4 address del 10.42.0.1/24 dev wlp3s0' \
-    /usr/sbin/wpa_supplicant -D nl80211 -i wlp3s0 -c /run/minipc-wifi-test/wpa_supplicant.conf -d
+    /usr/sbin/hostapd /run/minipc-wifi-test/hostapd.conf
 
-for attempt in {1..10}; do
-    if iw dev wlp3s0 info | grep -Fq 'ssid MiniPC-5G-Test'; then break; fi
+ap_ready() {
+    /usr/sbin/hostapd_cli -p /run/minipc-wifi-test -i wlp3s0 status 2>/dev/null |
+        awk -F= '$1 == "state" && $2 == "ENABLED" { active = 1 }
+            $1 == "ieee80211ax" && $2 == "1" { ax = 1 }
+            END { exit !(active && ax) }'
+}
+for attempt in {1..15}; do
+    if ap_ready; then break; fi
     sleep 1
 done
-iw dev wlp3s0 info | grep -F 'ssid MiniPC-5G-Test'
+ap_ready
+iw dev wlp3s0 info | awk '/channel 6 \(2437 MHz\), width: 20 MHz/ { ok = 1 } END { exit !ok }'
 
 systemd-run --collect --expand-environment=no --unit=minipc-wifi-internet \
-    --property=Type=notify --property=NotifyAccess=all \
+    --property=Type=notify --property=NotifyAccess=all --property=TimeoutStartSec=35s \
     --property=BindsTo=minipc-wifi-test.service --property=After=minipc-wifi-test.service \
     /bin/bash -c "$(cat <<'RULES'
 set -euo pipefail
@@ -147,15 +163,15 @@ No Galaxy, conecte a `MiniPC-5G-Test`. Se o perfil tiver o IP fixo do teste ante
 
 ```bash
 systemctl is-active minipc-wifi-test.service minipc-wifi-internet.service minipc-wifi-dhcp.service
+sudo hostapd_cli -p /run/minipc-wifi-test -i wlp3s0 status | grep -E '^(state|freq|channel|ieee80211ax)='
 iw dev wlp3s0 info
 ip -br -4 addr show dev wlp3s0
+sudo iw dev wlp3s0 station dump | grep -E 'bitrate:|authorized:'
 journalctl -b -u minipc-wifi-dhcp.service --no-pager -g 'DHCPACK'
 sudo iptables -w 5 -nvL MINIPC_WIFI_TEST
 ```
 
-Os três serviços devem aparecer como `active`. Procure `channel 149` e `width: 80 MHz` na interface, `DHCPACK` após o celular conectar e contadores nas duas regras `ACCEPT` após abrir um site. O teste de 2026-12-13 confirmou uma concessão DHCP e tráfego IPv4 nos dois sentidos.
-
-O `wpa_supplicant` instalado anuncia Wi-Fi 5 nesta rede. O `hostapd` anunciou Wi-Fi 6 no canal 6 de 2,4 GHz em outro teste. Wi-Fi 6 em 5 GHz a 80 MHz ainda precisa de validação.
+Os três serviços devem aparecer como `active`. Confira `state=ENABLED`, `ieee80211ax=1`, `channel 6` e `width: 20 MHz`. Em um cliente Wi-Fi 6 conectado e trocando tráfego, procure `HE-MCS`. Confira `DHCPACK` após o cliente obter IP e os contadores nas duas regras `ACCEPT` após abrir um site.
 
 ## Desativar
 
