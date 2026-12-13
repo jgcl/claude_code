@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
 """Lista os clientes conectados aos pontos de acesso Wi-Fi do minipc."""
 
+import argparse
+import json
 from pathlib import Path
 import re
 import subprocess
+from tempfile import NamedTemporaryFile
 import time
 
 
@@ -12,15 +15,22 @@ def iw(*args):
 
 
 def access_points():
-    interface = ssid = ""
+    points = []
+    point = None
     for line in iw("dev").splitlines():
         field, _, value = line.strip().partition(" ")
         if field == "Interface":
-            interface, ssid = value, ""
-        elif field == "ssid":
-            ssid = value
-        elif field == "type" and value == "AP":
-            yield interface, ssid
+            point = {"interface": value, "ssid": "", "channel": None, "frequencyMhz": None}
+        elif field.startswith("phy#") or field == "Unnamed/non-netdev":
+            point = None
+        elif point is not None:
+            if field == "ssid":
+                point["ssid"] = value
+            elif field == "type" and value == "AP":
+                points.append(point)
+            elif field == "channel" and (match := re.match(r"(\d+) \((\d+) MHz\)", value)):
+                point["channel"], point["frequencyMhz"] = map(int, match.groups())
+    return points
 
 
 def dhcp_leases():
@@ -59,22 +69,47 @@ def stations(interface):
         yield header.split()[0].lower(), signal
 
 
-def main():
-    points = list(access_points())
+def snapshot():
+    points = access_points()
+    leases = dhcp_leases() if points else {}
+    for point in points:
+        clients = []
+        for mac, signal in stations(point["interface"]):
+            address, name = leases.get(mac, (None, None))
+            clients.append({"mac": mac, "ipv4": address, "name": name, "signal": signal})
+        point["clients"] = clients
+    return {"checkedAt": int(time.time()), "accessPoints": points}
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--json", type=Path, metavar="ARQUIVO", help="atualiza o arquivo JSON para o painel")
+    args = parser.parse_args(argv)
+    data = snapshot()
+    if args.json:
+        with NamedTemporaryFile(mode="w", encoding="utf-8", dir=args.json.parent, delete=False) as temporary:
+            path = Path(temporary.name)
+            try:
+                json.dump(data, temporary)
+                temporary.flush()
+                path.replace(args.json)
+            finally:
+                path.unlink(missing_ok=True)
+        return
+
+    points = data["accessPoints"]
     if not points:
         print("Nenhuma interface em modo AP.")
         return
 
-    leases = dhcp_leases()
-    for interface, ssid in points:
-        clients = list(stations(interface))
+    for point in points:
+        interface, ssid, clients = point["interface"], point["ssid"], point["clients"]
         label = f"{interface} ({ssid})" if ssid else interface
         print(f"{label} — {len(clients)} cliente(s) conectado(s)")
         if clients:
             print(f"  {'MAC':17}  {'IPv4 DHCP':15}  {'Nome DHCP':24}  Sinal")
-        for mac, signal in clients:
-            address, name = leases.get(mac, ("-", "-"))
-            print(f"  {mac:17}  {address:15}  {name:24}  {signal}")
+        for client in clients:
+            print(f"  {client['mac']:17}  {client['ipv4'] or '-':15}  {client['name'] or '-':24}  {client['signal']}")
 
 
 if __name__ == "__main__":

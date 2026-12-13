@@ -1,0 +1,12 @@
+[Unit]
+Description=Atualiza os dados de Wi-Fi do painel do MiniPC
+
+[Service]
+Type=oneshot
+StateDirectory=minipc-wifi-status
+StateDirectoryMode=0700
+ExecStart=/usr/bin/python3 -B /usr/local/libexec/minipc-wifi-clientes.py --json /var/lib/minipc-wifi-status/wifi.json
+TimeoutStartSec=10s
+NoNewPrivileges=yes
+ProtectHome=yes
+ProtectSystem=strict

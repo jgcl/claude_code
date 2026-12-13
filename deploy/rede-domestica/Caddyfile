@@ -35,12 +35,22 @@
 minipc.joaogabriel.org {
 	route {
 		import lan_only
+		handle /api/wifi {
+			header Cache-Control "no-store"
+			header X-Content-Type-Options "nosniff"
+			root * /srv/minipc-wifi-status
+			rewrite * /wifi.json
+			file_server
+		}
 		import minipc
 	}
 }
 
 http://minipc.joaogabriel.org:8080 {
-	import minipc
+	route {
+		respond /api/wifi 403
+		import minipc
+	}
 }
 
 grafana.joaogabriel.org {

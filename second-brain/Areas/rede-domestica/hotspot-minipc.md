@@ -232,6 +232,8 @@ sudo /Projects/claude_code/scripts/minipc-wifi-clientes.py
 
 O script encontra as interfaces em modo AP e lista as estações conectadas com MAC e sinal. O IPv4 e o nome são exibidos quando há uma concessão válida em `/run/minipc-wifi-dhcp/leases`. `sudo` permite ler esse arquivo. Para ver detalhes do enlace, use `sudo iw dev wlap0 station dump`.
 
+O painel `https://minipc.joaogabriel.org/` mostra o SSID, a banda, o canal e os clientes no acesso pela LAN do Xiaomi. `minipc-wifi-status.timer` atualiza o arquivo `/var/lib/minipc-wifi-status/wifi.json` no host a cada 15 segundos, e o Caddy local serve a consulta em `/api/wifi`. O túnel público bloqueia essa rota. A instalação está no [README do painel](../../../deploy/rede-domestica/README.md#wi-fi-e-clientes-conectados).
+
 ## Desativar
 
 Parar a unidade do AP também encerra DHCP e NAT e remove as regras temporárias. Depois, remova a interface virtual dedicada ao hotspot e devolva `wlp3s0` ao NetworkManager.

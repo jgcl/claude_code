@@ -33,6 +33,7 @@ services:
     volumes:
       - caddy_data:/data
       - minipc_status:/srv/minipc-status:ro
+      - /var/lib/minipc-wifi-status:/srv/minipc-wifi-status:ro
     restart: unless-stopped
     logging:
       driver: local

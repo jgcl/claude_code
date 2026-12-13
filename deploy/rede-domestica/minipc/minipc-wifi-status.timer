@@ -1,0 +1,10 @@
+[Unit]
+Description=Atualiza o painel Wi-Fi do MiniPC a cada 15 segundos
+
+[Timer]
+OnBootSec=5s
+OnUnitActiveSec=15s
+AccuracySec=1s
+
+[Install]
+WantedBy=timers.target

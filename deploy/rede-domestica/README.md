@@ -35,6 +35,24 @@ docker compose up -d --build caddy minipc-tunnel
 
 O `minipc-status` testa os serviços por HTTP dentro do Docker a cada 30 segundos. O painel marca os serviços que pedem login do Cloudflare Access fora da LAN. Para validar de um cliente na LAN, use `dig @192.168.31.147 minipc.joaogabriel.org A +short` e consulte `https://minipc.joaogabriel.org/api/status`. Para validar o caminho público, use a mesma URL com a resolução de um DNS público.
 
+### Wi-Fi e clientes conectados
+
+O painel consulta `/api/wifi` pelo Caddy local na LAN do Xiaomi. O túnel público responde `403` nessa rota. O coletor roda no host para consultar `iw` e as concessões DHCP. Ele escreve apenas SSID, frequência, canal e dados dos clientes em `/var/lib/minipc-wifi-status/wifi.json`, montado no Caddy para leitura. A PSK e a configuração do `hostapd` ficam fora do coletor e do contêiner.
+
+Instale ou atualize o coletor no MiniPC a partir de `/Projects/claude_code`.
+
+```sh
+sudo install -D -o root -g root -m 0755 scripts/minipc-wifi-clientes.py /usr/local/libexec/minipc-wifi-clientes.py
+sudo install -o root -g root -m 0644 deploy/rede-domestica/minipc/minipc-wifi-status.service \
+  deploy/rede-domestica/minipc/minipc-wifi-status.timer /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl start minipc-wifi-status.service
+sudo systemctl enable --now minipc-wifi-status.timer
+docker compose -f deploy/rede-domestica/docker-compose.yml up -d --build --no-deps caddy
+```
+
+Confira a atualização com `systemctl status minipc-wifi-status.timer` e abra o painel pela LAN. Se os dados estiverem indisponíveis, consulte `journalctl -u minipc-wifi-status.service`.
+
 ## Validar sem os túneis
 
 1. De um cliente no Wi-Fi do Xiaomi, confirme que o AdGuard retorna `192.168.31.147` na consulta `A` e não retorna um `AAAA` público. Por exemplo, para o Grafana:

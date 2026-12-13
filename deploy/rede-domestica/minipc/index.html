@@ -18,8 +18,16 @@
     section { margin-top: 2.25rem; }
     section > p { max-width: 52rem; margin-top: .35rem; }
     ul { list-style: none; padding: 0; margin: .9rem 0 0; display: grid; gap: .85rem; }
-    li { display: flex; flex-direction: column; gap: .65rem; padding: 1.1rem; border: 1px solid #334450; border-radius: .75rem; background: #17232d; }
+    li, .wifi-card { display: flex; flex-direction: column; gap: .65rem; padding: 1.1rem; border: 1px solid #334450; border-radius: .75rem; background: #17232d; }
     .card-heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .25rem .5rem; }
+    #wifi-networks { display: grid; gap: .85rem; }
+    .wifi-card { margin-top: .9rem; min-width: 0; }
+    .wifi-card h3 { overflow-wrap: anywhere; }
+    .wifi-meta, .wifi-count { color: #b9c7cf; font-size: .875rem; }
+    .wifi-table { overflow-x: auto; }
+    .wifi-table table { width: 100%; border-collapse: collapse; text-align: left; font-size: .875rem; }
+    .wifi-table th, .wifi-table td { padding: .6rem .75rem .6rem 0; border-top: 1px solid #334450; white-space: nowrap; }
+    .wifi-table th { color: #b9c7cf; font-weight: 600; }
     .status { font-size: .875rem; color: #b9c7cf; display: inline-flex; align-items: center; gap: .42rem; }
     .status::before { content: ""; width: .55rem; height: .55rem; border-radius: 50%; background: currentColor; }
     .status[data-state="online"] { color: #85e6a5; }
@@ -38,6 +46,27 @@
       <h1>MiniPC</h1>
       <p>Os indicadores mostram se cada serviço responde no MiniPC. Fora de casa, os links marcados com <strong>Acesso protegido</strong> pedem login da Cloudflare.</p>
     </header>
+
+    <section aria-labelledby="wifi-heading">
+      <h2 id="wifi-heading">Wi-Fi do MiniPC</h2>
+      <p id="wifi-status" role="status">Consultando o Wi-Fi…</p>
+      <div id="wifi-networks"></div>
+      <template id="wifi-network">
+        <article class="wifi-card">
+          <div class="card-heading">
+            <h3 data-ssid></h3>
+            <span class="wifi-count" data-count></span>
+          </div>
+          <p class="wifi-meta" data-channel></p>
+          <div class="wifi-table">
+            <table aria-label="Clientes conectados">
+              <thead><tr><th scope="col">Nome</th><th scope="col">IP</th><th scope="col">MAC</th><th scope="col">Sinal</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </article>
+      </template>
+    </section>
 
     <section aria-labelledby="geral">
       <h2 id="geral">Rede e ferramentas</h2>
@@ -100,6 +129,9 @@
 
   <script>
     const indicators = document.querySelectorAll('[data-service]');
+    const wifiStatus = document.querySelector('#wifi-status');
+    const wifiNetworks = document.querySelector('#wifi-networks');
+    const wifiNetwork = document.querySelector('#wifi-network');
 
     async function refreshStatus() {
       let services;
@@ -119,8 +151,57 @@
       }
     }
 
+    function wifiBand(frequency) {
+      if (frequency >= 2400 && frequency < 2500) return '2,4 GHz';
+      if (frequency >= 5000 && frequency < 5925) return '5 GHz';
+      if (frequency >= 5925 && frequency <= 7125) return '6 GHz';
+      return 'Banda indisponível';
+    }
+
+    function renderWifiNetwork(network) {
+      const card = wifiNetwork.content.cloneNode(true);
+      card.querySelector('[data-ssid]').textContent = network.ssid || network.interface;
+      const count = network.clients.length;
+      card.querySelector('[data-count]').textContent = count === 1 ? '1 cliente conectado' : `${count} clientes conectados`;
+      card.querySelector('[data-channel]').textContent = `${wifiBand(network.frequencyMhz)} · Canal ${network.channel ?? '—'}`;
+      card.querySelector('.wifi-table').hidden = count === 0;
+      const rows = card.querySelector('tbody');
+      for (const client of network.clients) {
+        const row = rows.insertRow();
+        for (const value of [client.name, client.ipv4, client.mac, client.signal]) {
+          row.insertCell().textContent = value || '—';
+        }
+      }
+      return card;
+    }
+
+    async function refreshWifi() {
+      try {
+        const response = await fetch('/api/wifi', { signal: AbortSignal.timeout(5000) });
+        if (response.status === 403) {
+          wifiNetworks.replaceChildren();
+          wifiStatus.hidden = false;
+          wifiStatus.textContent = 'Detalhes disponíveis pela rede local.';
+          return;
+        }
+        if (!response.ok) throw new Error('Wi-Fi indisponível');
+        const snapshot = await response.json();
+        if (!(Date.now() / 1000 - snapshot.checkedAt < 90)) throw new Error('Dados desatualizados');
+        const cards = snapshot.accessPoints.map(renderWifiNetwork);
+        wifiNetworks.replaceChildren(...cards);
+        wifiStatus.hidden = cards.length > 0;
+        wifiStatus.textContent = 'Hotspot desativado.';
+      } catch {
+        wifiNetworks.replaceChildren();
+        wifiStatus.hidden = false;
+        wifiStatus.textContent = 'Dados do Wi-Fi indisponíveis.';
+      }
+    }
+
     refreshStatus();
+    refreshWifi();
     setInterval(refreshStatus, 15000);
+    setInterval(refreshWifi, 15000);
   </script>
 </body>
 </html>
