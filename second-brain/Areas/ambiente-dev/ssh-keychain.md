@@ -4,7 +4,7 @@ aliases: [token ssh no keychain, passphrase ssh no keychain, ssh-add keychain, U
 tags: [ssh, keychain, macos, segurança, regra]
 status: active
 created: 2026-11-13
-updated: 2026-11-13
+updated: 2026-12-13
 ---
 # Chaves e tokens do SSH no Keychain do macOS
 
@@ -34,6 +34,27 @@ Host *
 - Se o serviço aceitar chave SSH em vez de token, preferir chave. Token é exceção.
 - Nunca commitar, nunca colar em `.zshrc`/`.env` versionado, nunca em nota deste vault (aqui só se registra *onde* está, nunca o valor).
 
+## Senha da conta `gabriel` no minipc
+
+Para uso pelo Codex no Mac, cadastre a senha da conta Linux em um item genérico no chaveiro **login**, seguindo o cadastro do Redmi. Abra **Acesso às Chaves**, selecione **login** e pressione `⌘N`. Use `minipc-gabriel` como nome do item e `gabriel` como conta. Digite a senha diretamente na janela. Se o macOS pedir autorização para ler o item, aprove uma vez para a operação atual. [Controle de acesso do Keychain](https://support.apple.com/en-gb/guide/mac-help/kychn002/26/mac/26)
+
+Confira a existência do item pelo código de saída, com `0` indicando que foi encontrado.
+
+```bash
+/usr/bin/security find-generic-password -s minipc-gabriel -a gabriel >/dev/null
+```
+
+Use `ssh dev` com a chave SSH para conectar. Se a tarefa exigir `sudo`, passe a senha do Keychain diretamente para a entrada do `sudo` pela sessão SSH autenticada. O exemplo abaixo verifica a autenticação, se exigida pela política do minipc, sem executar um comando como root nem atualizar o cache do `sudo`. `StrictHostKeyChecking=yes` exige que a chave do host já seja conhecida. Use `-w` sempre dentro do pipe para manter a senha fora da saída do terminal, do chat e do histórico. [Manual do sudo](https://manpages.ubuntu.com/manpages/noble/man8/sudo.8.html)
+
+```bash
+(
+  set -o pipefail
+  /usr/bin/security find-generic-password -s minipc-gabriel -a gabriel -w |
+    /usr/bin/ssh -T -o BatchMode=yes -o StrictHostKeyChecking=yes gabriel@dev \
+      'sudo -S -k -v'
+)
+```
+
 ## Se a senha voltar a ser pedida
 1. `ssh-add -l` — chave sumiu do agente?
 2. `security find-generic-password -s "<nome no Keychain>"` — item existe?
@@ -42,3 +63,4 @@ Host *
 
 ## Links
 - Pai: [[MOC-Areas]]
+- Relacionadas: [[acesso-remoto-cloudflare]], [[kcenv]], [[redmi-ax5400]]
