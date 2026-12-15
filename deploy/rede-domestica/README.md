@@ -37,9 +37,9 @@ O `minipc-status` testa os serviços por HTTP dentro do Docker a cada 30 segundo
 
 ### Wi-Fi e clientes conectados
 
-O painel consulta `/api/wifi` pelo Caddy local na LAN do Xiaomi. Pelo túnel público, essa rota exige uma sessão do Cloudflare Access com a conta do proprietário. O login retorna à seção Wi-Fi do painel. O coletor roda no host para consultar `iw` e as concessões DHCP. Ele escreve apenas SSID, frequência, canal e dados dos clientes em `/var/lib/minipc-wifi-status/wifi.json`, montado no Caddy para leitura. A PSK e a configuração do `hostapd` ficam fora do coletor e do contêiner.
+O painel consulta `/api/wifi` sem login pela LAN do Xiaomi e pelo túnel público. A resposta inclui SSID, frequência, canal e a lista de clientes com nome, IP, MAC e sinal. O coletor consulta `iw` e as concessões DHCP no host e grava esses dados em `/var/lib/minipc-wifi-status/wifi.json`, montado no Caddy para leitura. A PSK e a configuração do `hostapd` ficam fora do coletor e do contêiner.
 
-No túnel remoto `minipc`, a regra para `^/api/wifi$` aponta para `http://caddy:8081` e exige que o `cloudflared` valide o JWT da aplicação **Wi-Fi do MiniPC** pelo `originRequest.access`, com a organização `jgcl88` e o AUD dessa aplicação. A regra geral do painel aponta para `http://caddy:8080`, que bloqueia a consulta Wi-Fi com `403`. As portas internas não são publicadas no host.
+No Cloudflare Access, a aplicação **Wi-Fi do MiniPC** tem uma política **Bypass** para todos, limitada a `/api/wifi`. No túnel `minipc`, a regra para `^/api/wifi$` aponta para `http://caddy:8081` com `originRequest.access.required` desativado. A regra geral do painel aponta para `http://caddy:8080`, que bloqueia essa consulta com `403`. As portas internas ficam na rede Docker.
 
 Instale ou atualize o coletor no MiniPC a partir de `/Projects/claude_code`.
 

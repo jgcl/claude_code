@@ -33,7 +33,7 @@
     .status[data-state="online"] { color: #85e6a5; }
     .status[data-state="offline"] { color: #ff9a9a; }
     .card-footer { display: flex; align-items: center; gap: .75rem; margin-top: auto; padding-top: .2rem; }
-    .card-footer a, #wifi-login a { color: #a9d9ff; font-weight: 650; text-underline-offset: .2em; }
+    .card-footer a { color: #a9d9ff; font-weight: 650; text-underline-offset: .2em; }
     .access { color: #b9c7cf; font-size: .875rem; }
     a:focus-visible { outline: 2px solid #a9d9ff; outline-offset: .25rem; border-radius: .125rem; }
     @media (min-width: 38rem) { ul { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
@@ -50,7 +50,6 @@
     <section aria-labelledby="wifi-heading">
       <h2 id="wifi-heading">Wi-Fi do MiniPC</h2>
       <p id="wifi-status" role="status">Consultando o Wi-Fi…</p>
-      <p id="wifi-login" hidden><a href="/api/wifi?login=1">Entrar com Cloudflare Access para ver o Wi-Fi</a></p>
       <div id="wifi-networks"></div>
       <template id="wifi-network">
         <article class="wifi-card">
@@ -131,7 +130,6 @@
   <script>
     const indicators = document.querySelectorAll('[data-service]');
     const wifiStatus = document.querySelector('#wifi-status');
-    const wifiLogin = document.querySelector('#wifi-login');
     const wifiNetworks = document.querySelector('#wifi-networks');
     const wifiNetwork = document.querySelector('#wifi-network');
 
@@ -180,23 +178,15 @@
     async function refreshWifi() {
       try {
         const response = await fetch('/api/wifi', { redirect: 'manual', signal: AbortSignal.timeout(5000) });
-        if (response.type === 'opaqueredirect' || response.status === 401 || response.status === 403) {
-          wifiNetworks.replaceChildren();
-          wifiStatus.hidden = true;
-          wifiLogin.hidden = false;
-          return;
-        }
         if (!response.ok) throw new Error('Wi-Fi indisponível');
         const snapshot = await response.json();
         if (!(Date.now() / 1000 - snapshot.checkedAt < 90)) throw new Error('Dados desatualizados');
         const cards = snapshot.accessPoints.map(renderWifiNetwork);
         wifiNetworks.replaceChildren(...cards);
-        wifiLogin.hidden = true;
         wifiStatus.hidden = cards.length > 0;
         wifiStatus.textContent = 'Hotspot desativado.';
       } catch {
         wifiNetworks.replaceChildren();
-        wifiLogin.hidden = true;
         wifiStatus.hidden = false;
         wifiStatus.textContent = 'Dados do Wi-Fi indisponíveis.';
       }

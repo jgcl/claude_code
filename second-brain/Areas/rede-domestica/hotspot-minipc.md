@@ -4,7 +4,7 @@ aliases: [hotspot minipc, MiniPC-5G-Test, Wi-Fi do mini-PC]
 tags: [rede-domestica, minipc, wifi, hotspot, dhcp]
 status: active
 created: 2026-12-13
-updated: 2026-12-13
+updated: 2026-12-14
 ---
 # Hotspot Wi-Fi no mini-PC
 
@@ -246,7 +246,7 @@ sudo /Projects/claude_code/scripts/minipc-wifi-clientes.py
 
 O script encontra as interfaces em modo AP e lista as estações conectadas com MAC e sinal. O IPv4 e o nome são exibidos quando há uma concessão válida em `/run/minipc-wifi-dhcp/leases`. `sudo` permite ler esse arquivo. Para ver detalhes do enlace, use `sudo iw dev wlap0 station dump`.
 
-O painel `https://minipc.joaogabriel.org/` mostra o SSID, a banda, o canal e os clientes. Pela LAN do Xiaomi, o Caddy local serve a consulta em `/api/wifi`. Pelo túnel público, use **Entrar com Cloudflare Access para ver o Wi-Fi** com a conta do proprietário. O conector valida o JWT do Access antes de encaminhar essa rota. `minipc-wifi-status.timer` atualiza `/var/lib/minipc-wifi-status/wifi.json` no host a cada 15 segundos. A instalação está no [README do painel](../../../deploy/rede-domestica/README.md#wi-fi-e-clientes-conectados).
+O painel `https://minipc.joaogabriel.org/` mostra o SSID, a banda, o canal e a lista de clientes com nome, IP, MAC e sinal. A rota `/api/wifi` está disponível sem login pela LAN do Xiaomi e pela internet. `minipc-wifi-status.timer` atualiza `/var/lib/minipc-wifi-status/wifi.json` no host a cada 15 segundos. A instalação está no [README do painel](../../../deploy/rede-domestica/README.md#wi-fi-e-clientes-conectados).
 
 ## Desativar
 
