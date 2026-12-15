@@ -1,0 +1,20 @@
+[Unit]
+Description=Hotspot Wi-Fi MiniPC-5G-Test
+Requires=NetworkManager.service
+Wants=ufw.service minipc-wifi-dhcp.service minipc-wifi-internet.service
+After=NetworkManager.service ufw.service
+
+[Service]
+Type=exec
+RuntimeDirectory=minipc-wifi-test
+RuntimeDirectoryMode=0700
+ExecStartPre=/usr/local/libexec/minipc-wifi.sh prepare
+ExecStart=/usr/sbin/hostapd /run/minipc-wifi-test/hostapd.conf
+ExecStartPost=/usr/local/libexec/minipc-wifi.sh ready
+ExecStopPost=/usr/local/libexec/minipc-wifi.sh cleanup
+Restart=on-failure
+RestartSec=10s
+TimeoutStartSec=55s
+
+[Install]
+WantedBy=multi-user.target

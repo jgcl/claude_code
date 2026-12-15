@@ -4,11 +4,11 @@ aliases: [hotspot minipc, MiniPC-5G-Test, Wi-Fi do mini-PC]
 tags: [rede-domestica, minipc, wifi, hotspot, dhcp]
 status: active
 created: 2026-12-13
-updated: 2026-12-14
+updated: 2026-12-15
 ---
 # Hotspot Wi-Fi no mini-PC
 
-A rede `MiniPC-5G-Test` usa `hostapd` e a Intel AX210 na interface virtual `wlap0`, com WPA3-Personal exclusivo e Wi-Fi 6 (802.11ax) em 5 GHz, canal 149 e 80 MHz. A interface original `wlp3s0` fica administrativamente ativa em modo cliente para a varredura regulatória. O SSID e a senha foram mantidos na migração para WPA3. O gateway é `10.42.0.1/24` e a internet sai pela Ethernet `enp2s0`. O DHCP entrega endereços de `10.42.0.20` a `10.42.0.120` e anuncia `1.1.1.1` e `1.0.0.1` como DNS. As três unidades do systemd são temporárias. Após reiniciar, use o procedimento de ativação novamente.
+A rede `MiniPC-5G-Test` usa `hostapd` e a Intel AX210 na interface virtual `wlap0`, com WPA3-Personal exclusivo e Wi-Fi 6 (802.11ax). O perfil principal usa 5 GHz no canal 149 a 80 MHz. Se o driver bloquear esse bloco após a varredura, o hotspot usa 2,4 GHz no canal 6 a 20 MHz. A interface original `wlp3s0` fica administrativamente ativa em modo cliente para a varredura regulatória. O SSID e a senha foram mantidos na migração para WPA3. O gateway é `10.42.0.1/24` e a internet sai pela Ethernet `enp2s0`. O DHCP entrega endereços de `10.42.0.20` a `10.42.0.120` e anuncia `1.1.1.1` e `1.0.0.1` como DNS. O systemd inicia o AP e o DHCP no boot, mesmo sem Ethernet. Para acesso direto, conecte-se ao hotspot e use `ssh gabriel@10.42.0.1`. O NAT pela Ethernet é opcional para o acesso local.
 
 ## Migração de 2026-12-13
 
@@ -52,170 +52,26 @@ Após ajustar o arquivo ativo, enviei `SIGHUP` ao processo principal de `minipc-
 
 ## Ativar
 
-Abra um terminal no mini-PC ou conecte por `ssh dev` pela Ethernet. Enquanto `wlp3s0` estiver dedicada à preparação do hotspot, o perfil `Goin reserva` fica indisponível. O procedimento pede a senha do hotspot com entrada oculta e cria a configuração em `/run`. O firmware precisa manter o domínio `BR` e autorizar os quatro canais do bloco de 80 MHz.
+```sh
+sudo systemctl enable --now minipc-wifi-test.service
+```
 
-```bash
-sudo bash <<'HOTSPOT'
-set -euo pipefail
+O AP e o DHCP sobem após o NetworkManager e o firewall. A unidade de NAT aguarda o Docker e encaminha somente pela interface `enp2s0`. O perfil `Goin reserva` fica indisponível enquanto o hotspot usa a AX210.
 
-ap_ready() {
-    /usr/sbin/hostapd_cli -p /run/minipc-wifi-test -i wlap0 status 2>/dev/null |
-        awk -F= '$1 == "state" && $2 == "ENABLED" { active = 1 }
-            $1 == "ieee80211ax" && $2 == "1" { ax = 1 }
-            END { exit !(active && ax) }' &&
-        /usr/sbin/hostapd_cli -p /run/minipc-wifi-test -i wlap0 get_config 2>/dev/null |
-        grep -Eq '^key_mgmt=SAE[[:space:]]*$' &&
-        grep -qx 'ieee80211w=2' /run/minipc-wifi-test/hostapd.conf &&
-        iw dev wlap0 info | awk '
-            $1 == "type" && $2 == "AP" { ap = 1 }
-            /channel 149 \(5745 MHz\), width: 80 MHz, center1: 5775 MHz/ { channel = 1 }
-            END { exit !(ap && channel) }'
-}
+### Instalação no minipc
 
-if systemctl is-active --quiet minipc-wifi-test.service; then
-    ap_ready || { echo 'Unidade ativa sem WPA3 exclusivo ou sem AP de 80 MHz. Use Desativar e tente de novo.' >&2; exit 1; }
-    for unit in internet dhcp; do systemctl is-active "minipc-wifi-$unit.service"; done
-    echo 'Hotspot já ativo no canal 149 a 80 MHz.'
-    exit 0
-fi
-ip -4 route get 1.1.1.1 | awk '/ dev enp2s0 / { ok = 1 } END { exit !ok }'
-test "$(sysctl -n net.ipv4.ip_forward)" = 1
-iptables -w 5 -C FORWARD -j DOCKER-USER
-iptables -w 5 -C INPUT -j ufw-before-input
+Os arquivos de implantação estão em [deploy/rede-domestica/minipc](../../../deploy/rede-domestica/minipc/). Guarde o perfil WPA3 de 5 GHz em `/etc/minipc-wifi/hostapd.conf`, com proprietário `root:root`, modo `0600` e diretório `0700`. A senha fica no minipc. A cada início, o serviço prepara a configuração em `/run/minipc-wifi-test/hostapd.conf`. Na migração de serviços temporários, salve o perfil ativo antes de parar o AP, pois o systemd apaga o diretório temporário. A configuração anterior está descrita na revisão `7af6546` desta nota.
 
-if iw dev wlap0 info >/dev/null 2>&1; then
-    ip -o link show dev wlap0 | awk '
-        /<([^>]*,)?UP([,>])/ { up = 1 }
-        END { if (up) print "wlap0 já está ativa." > "/dev/stderr"; exit up }
-    '
-fi
+Execute no checkout `/Projects/claude_code` do minipc.
 
-IFS= read -r -s -p 'Senha do hotspot (8 a 63 bytes): ' passphrase < /dev/tty
-printf '\n' > /dev/tty
-passphrase_bytes=$(printf '%s' "$passphrase" | wc -c)
-if (( passphrase_bytes < 8 || passphrase_bytes > 63 )); then
-    echo 'A senha precisa ter de 8 a 63 bytes.' >&2
-    exit 1
-fi
-
-created_wlap0=0
-rollback() {
-    systemctl stop minipc-wifi-test.service 2>/dev/null || true
-    rm -f /run/minipc-wifi-test/hostapd.conf
-    if (( created_wlap0 )); then
-        iw dev wlap0 del
-    fi
-    nmcli device set wlp3s0 managed yes
-}
-trap rollback EXIT
-
-nmcli device set wlp3s0 managed no
-if iw dev wlp3s0 info | grep -Eq '^[[:space:]]*type AP$'; then
-    ip link set wlp3s0 down
-    iw dev wlp3s0 set type managed
-fi
-ip link set wlp3s0 up
-
-timeout 25 iw dev wlp3s0 scan >/dev/null
-phy=$(iw dev wlp3s0 info | awk '$1 == "wiphy" { print "phy" $2 }')
-iw reg get | awk '/^country / { if ($2 != "BR:") wrong = 1; ++seen } END { exit (wrong || seen < 2) }'
-iw phy "$phy" info | awk '
-    $2 ~ /^(5745|5765|5785|5805)\.0$/ && !/no IR|disabled|radar detection|no 80 MHz/ { ++allowed }
-    END { if (allowed != 4) print "O driver não liberou o bloco do canal 149." > "/dev/stderr"; exit allowed != 4 }
-'
-if ! iw dev wlap0 info >/dev/null 2>&1; then
-    iw dev wlp3s0 interface add wlap0 type __ap
-    created_wlap0=1
-    udevadm settle --timeout=5
-fi
-nmcli device set wlap0 managed no
-
-umask 077
-install -d -m 0700 /run/minipc-wifi-test
-cat > /run/minipc-wifi-test/hostapd.conf <<CONF
-interface=wlap0
-driver=nl80211
-ctrl_interface=/run/minipc-wifi-test
-ssid=MiniPC-5G-Test
-hw_mode=a
-channel=149
-wmm_enabled=1
-ieee80211n=1
-ht_capab=[HT40+]
-ieee80211ac=1
-vht_oper_chwidth=1
-vht_oper_centr_freq_seg0_idx=155
-ieee80211ax=1
-he_oper_chwidth=1
-he_oper_centr_freq_seg0_idx=155
-auth_algs=1
-wpa=2
-wpa_key_mgmt=SAE
-ieee80211w=2
-sae_pwe=2
-rsn_pairwise=CCMP
-wpa_passphrase=$passphrase
-CONF
-unset passphrase
-
-systemd-run --collect --unit=minipc-wifi-test --property=Type=exec \
-    --property=RuntimeDirectory=minipc-wifi-test --property=RuntimeDirectoryMode=0700 \
-    --property='ExecStartPre=/usr/sbin/ip -4 address replace 10.42.0.1/24 dev wlap0' \
-    --property='ExecStopPost=-/usr/sbin/ip -4 address del 10.42.0.1/24 dev wlap0' \
-    /usr/sbin/hostapd /run/minipc-wifi-test/hostapd.conf
-
-for attempt in {1..15}; do
-    if ap_ready; then break; fi
-    sleep 1
-done
-ap_ready
-
-systemd-run --collect --expand-environment=no --unit=minipc-wifi-internet \
-    --property=Type=notify --property=NotifyAccess=all --property=TimeoutStartSec=35s \
-    --property=BindsTo=minipc-wifi-test.service --property=After=minipc-wifi-test.service \
-    /bin/bash -c "$(cat <<'RULES'
-set -euo pipefail
-chain=MINIPC_WIFI_TEST
-nat=(-s 10.42.0.0/24 -o enp2s0 -m comment --comment minipc-wifi-test -j MASQUERADE)
-ipt() { /usr/sbin/iptables -w 5 "$@"; }
-ipt -N "$chain"
-cleanup() {
-    ipt -t nat -D POSTROUTING "${nat[@]}" 2>/dev/null || true
-    ipt -D DOCKER-USER -j "$chain" 2>/dev/null || true
-    ipt -F "$chain"
-    ipt -X "$chain"
-}
-trap cleanup EXIT
-trap 'exit 0' TERM INT
-for network in 10.0.0.0/8 100.64.0.0/10 169.254.0.0/16 172.16.0.0/12 192.168.0.0/16; do
-    ipt -A "$chain" -i wlap0 -o enp2s0 -s 10.42.0.0/24 -d "$network" -j DROP
-done
-ipt -A "$chain" -i wlap0 -o enp2s0 -s 10.42.0.0/24 -m conntrack --ctstate NEW,ESTABLISHED,RELATED -j ACCEPT
-ipt -A "$chain" -i enp2s0 -o wlap0 -d 10.42.0.0/24 -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT
-ipt -I DOCKER-USER 1 -j "$chain"
-ipt -t nat -I POSTROUTING 1 "${nat[@]}"
-systemd-notify --ready
-sleep infinity &
-wait $!
-RULES
-)"
-
-systemd-run --collect --unit=minipc-wifi-dhcp --property=Type=exec \
-    --property=BindsTo=minipc-wifi-test.service --property=After=minipc-wifi-test.service \
-    --property=RuntimeDirectory=minipc-wifi-dhcp \
-    --property='ExecStartPre=/usr/sbin/iptables -w 5 -I ufw-before-input 1 -i wlap0 -p udp --sport 68 --dport 67 -m comment --comment minipc-wifi-dhcp -j ACCEPT' \
-    --property='ExecStopPost=-/usr/sbin/iptables -w 5 -D ufw-before-input -i wlap0 -p udp --sport 68 --dport 67 -m comment --comment minipc-wifi-dhcp -j ACCEPT' \
-    /usr/sbin/dnsmasq --keep-in-foreground --conf-file=/dev/null --port=0 \
-    --interface=wlap0 --except-interface=lo --bind-interfaces --dhcp-authoritative \
-    --dhcp-range=10.42.0.20,10.42.0.120,255.255.255.0,12h \
-    --dhcp-option=option:router,10.42.0.1 --dhcp-option=option:dns-server,1.1.1.1,1.0.0.1 \
-    --dhcp-leasefile=/run/minipc-wifi-dhcp/leases
-
-for unit in test internet dhcp; do
-    systemctl is-active "minipc-wifi-$unit.service"
-done
-trap - EXIT
-HOTSPOT
+```sh
+sudo install -D -o root -g root -m 0755 deploy/rede-domestica/minipc/minipc-wifi.sh /usr/local/libexec/minipc-wifi.sh
+sudo install -o root -g root -m 0644 deploy/rede-domestica/minipc/minipc-wifi-test.service \
+  deploy/rede-domestica/minipc/minipc-wifi-dhcp.service \
+  deploy/rede-domestica/minipc/minipc-wifi-internet.service /etc/systemd/system/
+sudo systemd-analyze verify /etc/systemd/system/minipc-wifi-{test,dhcp,internet}.service
+sudo systemctl daemon-reload
+sudo systemctl enable --now minipc-wifi-test.service
 ```
 
 No Galaxy, conecte a `MiniPC-5G-Test`. Se o perfil tiver o IP fixo do teste anterior, abra a engrenagem da rede e salve **Configurações de IP** como **DHCP**.
@@ -223,7 +79,8 @@ No Galaxy, conecte a `MiniPC-5G-Test`. Se o perfil tiver o IP fixo do teste ante
 ## Verificar
 
 ```bash
-systemctl is-active minipc-wifi-test.service minipc-wifi-internet.service minipc-wifi-dhcp.service
+systemctl is-enabled minipc-wifi-test.service
+systemctl is-active minipc-wifi-test.service minipc-wifi-dhcp.service minipc-wifi-internet.service
 sudo hostapd_cli -p /run/minipc-wifi-test -i wlap0 status | grep -E '^(state|freq|channel|ieee80211ax)='
 sudo hostapd_cli -p /run/minipc-wifi-test -i wlap0 get_config | grep '^key_mgmt='
 sudo grep '^ieee80211w=' /run/minipc-wifi-test/hostapd.conf
@@ -234,7 +91,7 @@ journalctl -b -u minipc-wifi-dhcp.service --no-pager -g 'DHCPACK'
 sudo iptables -w 5 -nvL MINIPC_WIFI_TEST
 ```
 
-Os três serviços devem aparecer como `active`. Confira `state=ENABLED`, `key_mgmt=SAE`, `ieee80211w=2`, `ieee80211ax=1`, `channel 149` e `width: 80 MHz`. Em um cliente Wi-Fi 6 conectado e trocando tráfego, procure `HE-MCS`. Confira `DHCPACK` após o cliente obter IP e os contadores nas duas regras `ACCEPT` após abrir um site.
+O AP deve aparecer como `enabled` e `active`, e o DHCP como `active`. Confira `state=ENABLED`, `key_mgmt=SAE`, `ieee80211w=2` e `ieee80211ax=1`. O `iw` indica canal 149 a 80 MHz ou canal 6 a 20 MHz. Para validar o acesso local, confira o `DHCPACK` e conecte por SSH a `10.42.0.1` de um cliente do hotspot. Com Ethernet, confira o serviço de NAT e os contadores nas duas regras `ACCEPT` após abrir um site.
 
 ## Clientes conectados
 
@@ -250,20 +107,13 @@ O painel `https://minipc.joaogabriel.org/` mostra o SSID, a banda, o canal e a l
 
 ## Desativar
 
-Parar a unidade do AP também encerra DHCP e NAT e remove as regras temporárias. Depois, remova a interface virtual dedicada ao hotspot e devolva `wlp3s0` ao NetworkManager.
+Para parar o hotspot e desativar o início automático, execute no mini-PC.
 
-```bash
-if systemctl is-active --quiet minipc-wifi-test.service; then
-    sudo systemctl stop minipc-wifi-test.service
-fi
-if iw dev wlap0 info >/dev/null 2>&1; then
-    sudo iw dev wlap0 del
-fi
-sudo nmcli device set wlp3s0 managed yes
-nmcli -f DEVICE,TYPE,STATE,CONNECTION device status
+```sh
+sudo systemctl disable --now minipc-wifi-test.service
 ```
 
-O NetworkManager volta a poder usar `Goin reserva` quando a rede estiver disponível.
+Para pausar até o próximo boot, use `sudo systemctl stop minipc-wifi-test.service`. O systemd encerra DHCP e NAT, remove as regras temporárias e devolve `wlp3s0` ao NetworkManager. O perfil `Goin reserva` volta a poder conectar quando a rede estiver disponível.
 
 ## 2,4 GHz e 5 GHz simultâneos
 

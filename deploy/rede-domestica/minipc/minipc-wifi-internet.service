@@ -1,0 +1,12 @@
+[Unit]
+Description=Compartilhamento da Ethernet com o hotspot Wi-Fi do MiniPC
+Requires=docker.service
+BindsTo=minipc-wifi-test.service
+PartOf=minipc-wifi-test.service docker.service
+After=minipc-wifi-test.service docker.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/libexec/minipc-wifi.sh start-nat
+ExecStop=/usr/local/libexec/minipc-wifi.sh stop-nat

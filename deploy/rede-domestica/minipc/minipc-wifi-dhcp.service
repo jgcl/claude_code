@@ -1,0 +1,14 @@
+[Unit]
+Description=DHCP do hotspot Wi-Fi do MiniPC
+BindsTo=minipc-wifi-test.service
+PartOf=minipc-wifi-test.service
+After=minipc-wifi-test.service
+
+[Service]
+Type=exec
+RuntimeDirectory=minipc-wifi-dhcp
+ExecStartPre=/usr/sbin/iptables -w 5 -I ufw-before-input 1 -i wlap0 -p udp --sport 68 --dport 67 -m comment --comment minipc-wifi-dhcp -j ACCEPT
+ExecStart=/usr/sbin/dnsmasq --keep-in-foreground --conf-file=/dev/null --port=0 --interface=wlap0 --except-interface=lo --bind-interfaces --dhcp-authoritative --dhcp-range=10.42.0.20,10.42.0.120,255.255.255.0,12h --dhcp-option=option:router,10.42.0.1 --dhcp-option=option:dns-server,1.1.1.1,1.0.0.1 --dhcp-leasefile=/run/minipc-wifi-dhcp/leases
+ExecStopPost=-/usr/sbin/iptables -w 5 -D ufw-before-input -i wlap0 -p udp --sport 68 --dport 67 -m comment --comment minipc-wifi-dhcp -j ACCEPT
+Restart=on-failure
+RestartSec=5s
