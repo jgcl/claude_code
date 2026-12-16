@@ -725,7 +725,13 @@ def open_folder(scr, path):
 def upgrade():
     """Em sequência; se um falhar, segue pro próximo."""
     banner()
-    for c in (["brew", "upgrade"], ["brew", "cleanup"], ["claude", "upgrade"], ["opencode", "upgrade"]):
+    for c in (
+        ["brew", "upgrade"],
+        ["brew", "cleanup"],
+        ["claude", "upgrade"],
+        ["opencode", "upgrade"],
+        ["codex", "update"],
+    ):
         print("\n==> " + " ".join(c)); run(c)
     pause()
 

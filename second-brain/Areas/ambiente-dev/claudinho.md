@@ -4,7 +4,7 @@ aliases: [claudinho, launcher, menu de atalhos]
 tags: [claudinho, script, terminal, claude-code, agy, opencode, codeburn, cf-tunnel, python, curses]
 status: active
 created: 2026-11-12
-updated: 2026-12-05
+updated: 2026-12-16
 ---
 # claudinho
 
@@ -45,7 +45,7 @@ Script de terminal com tela de três colunas (sessões, pastas e atalhos), naveg
 - `codeburn`: roda `codeburn report` (dashboard interativo).
 - `kcenv` guarda segredos no Keychain do macOS ou no GNOME Keyring do Linux. Em **criar env**, `kcenv add` recebe o valor mascarado via stdin. Em **migrar arquivo**, `kcenv import <arquivo> --json` lista as variáveis. Espaço marca uma, `a` marca todas e Enter aplica a seleção via `--only`. Na entrada de texto, Enter confirma, Esc volta e Ctrl-U limpa. No Linux, **salvar env global** abre `scripts/salvar-env-global.py` para guardar a variável no chaveiro e registrar o nome em `~/.config/kcenv/global.env`. Veja a instalação na nota [[kcenv]].
 - `indexador` oferece `sync` (padrão), `sync --embed` (gera vetores), `summarize --all` (mostra plano e custo), `summarize --all --yes` (resume as sessões sem resumo) e `stats`. Busca o script do session-recall e o vault no mesmo checkout do claudinho. Define `SESSION_RECALL_NOTES_DIR` para o vault e `SESSION_RECALL_SUMMARY_ENGINE=opencode` para resumir com `opencode run` via OpenRouter. Ao final, espera Esc, `q` ou Enter. Detalhes na nota [[session-recall]].
-- `upgrade`: roda em sequência `brew upgrade`, `brew cleanup`, `claude upgrade` e `opencode upgrade` (o `agy` vem do cask `antigravity-cli`, gerenciado pelo `brew upgrade`, que desativa `agy update`). Se um falhar, segue para o próximo. No fim espera Esc/Enter.
+- `upgrade`: roda em sequência `brew upgrade`, `brew cleanup`, `claude upgrade`, `opencode upgrade` e `codex update`. O `agy` vem do cask `antigravity-cli`, gerenciado pelo `brew upgrade`, que desativa `agy update`. Se um falhar, segue para o próximo. No fim espera Esc, `q` ou Enter.
 - `cf-tunnel` (2026-11-18): submenu do túnel nomeado Cloudflare que serve o `financeiro2` (`dinheiro.joaogabriel.org`), com **status** (padrão: container, estado na API e códigos HTTP de `/` e `/healthz`), **up** (ajusta ingress na porta 8080 e sobe o container Docker) e **down** (remove o container). Detalhes em [[tunel-cloudflare]].
 - `opencode remoto` (2026-11-13): liga/desliga o acesso remoto do opencode pela internet. **ativar** roda `opencode pair --remote --yes` (OpenTunnel) e imprime o link de pareamento; **desativar** roda `opencode service set remote false` e `opencode service start`. Detalhes na nota [[opencode-web-chrome]].
 - `caffeinate` roda `caffeinate <flag>` para o Mac não dormir, com **-ims** por padrão ou **-dims** para manter a tela acesa. O logo fica centralizado no topo da tela de status e se ajusta ao redimensionar o terminal. Esc cancela o comando e volta ao menu. Ctrl-C fecha o claudinho.
