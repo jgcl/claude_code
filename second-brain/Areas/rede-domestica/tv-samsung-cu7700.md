@@ -30,6 +30,12 @@ O Apps2Samsung v3.3.1 instalou o Litefin `2.12.0` com o pacote `Litefin-2.12.0-T
 
 A TV rejeitou o certificado Tizen Public com `[118, -12]` e `Invalid certificate chain with certificate in signature.` A instalação funcionou com o certificado Samsung Public criado após login no navegador. O Apps2Samsung guarda o certificado no Mac em `~/Library/Application Support/Apps2Samsung/Certificate`.
 
+### Plugin de servidor no Jellyfin
+
+O plugin Litefin `1.12.0.15` está ativo no Jellyfin `12.4.0` do MiniPC. A instalação manual usa `/Projects/media/jellyfin/config/plugins/Litefin/` no host, montado em `/config/plugins/Litefin/` no contêiner. O plugin aparece em **Painel → Plugins → Litefin** e dá suporte ao backup e à restauração das preferências do app. [Pacote oficial](https://github.com/MoazSalem/litefin-plugin/releases/tag/v1.12.0.15)
+
+Na TV conectada à rede do Xiaomi, o endereço do Jellyfin é `http://192.168.31.147:8096`. Após o reinício, o log confirmou que o plugin carregou, e `/health` respondeu `200` tanto nesse endereço quanto em [jellyfin.joaogabriel.org](https://jellyfin.joaogabriel.org/).
+
 ## Links
 - Pai: [[MOC-Areas]]
-- Relacionadas: [[redmi-ax5400]]
+- Relacionadas: [[redmi-ax5400]], [[midia-minipc]]
