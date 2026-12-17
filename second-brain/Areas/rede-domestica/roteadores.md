@@ -4,7 +4,7 @@ aliases: [roteadores, modem da Vivo, modem da Goin, cofres dos roteadores]
 tags: [rede-domestica, roteador, kcenv, dual-wan, dns, adguard]
 status: active
 created: 2026-12-04
-updated: 2026-12-13
+updated: 2026-12-17
 ---
 # Roteadores da rede doméstica
 
@@ -38,7 +38,15 @@ Na LAN do Xiaomi, o AdGuard aponta `grafana.joaogabriel.org`, `bufunfa.joaogabri
 
 Em 2026-12-06, o teste com cada túnel parado confirmou que os três serviços respondem pela LAN com TLS válido. A emissão e a renovação dos certificados dependem do DNS público, mas o HTTPS local funciona com os certificados válidos já armazenados no mini-PC. Veja o [runbook do deploy](../../../deploy/rede-domestica/README.md) para as regras, os contêineres e os testes.
 
-No mesmo dia, o Chrome mostrou `Error 1033` para os três domínios com os túneis parados: estava configurado para usar DNS seguro da Cloudflare, ignorando o AdGuard. Em `chrome://settings/security`, selecione **OS default (when available)** em **Usar DNS seguro**. Em um perfil temporário com essa opção, o Chrome recebeu `200` dos três serviços por `192.168.31.147`.
+### Domínios `*.home.joaogabriel.org`
+
+Na LAN do Xiaomi (`192.168.31.0/24`), o AdGuard resolve `*.home.joaogabriel.org` para `192.168.31.147`. O Caddy serve HTTPS com um certificado wildcard do Let's Encrypt e usa a Cloudflare para publicar o TXT temporário do desafio DNS-01. Os novos endereços são exclusivos da LAN e retornam `NXDOMAIN` no DNS público. Os endereços `.local` e os domínios anteriores seguem disponíveis. Os 18 endereços novos estão listados em **HTTPS local** no [painel do MiniPC](https://minipc.home.joaogabriel.org/).
+
+### DNS do Chrome
+
+Em `chrome://settings/security`, em **Use secure DNS** (**Usar DNS seguro**), selecione **OS default (when available)**. O Chrome passa a usar o resolvedor do sistema operacional, que precisa consultar o AdGuard. Com a Cloudflare selecionada como provedor, o Chrome consulta o DNS público e mostra `DNS_PROBE_FINISHED_NXDOMAIN` para os nomes locais. Em 2026-12-17, a troca para o DNS do sistema resolveu o erro no Chrome do Mac. Se a resposta anterior persistir, use **Clear host cache** em `chrome://net-internals/#dns`.
+
+Em 2026-12-06, com os túneis parados, a mesma configuração de DNS da Cloudflare também causou `Error 1033` nos domínios públicos de Grafana, Bufunfa e AdGuard. Com o DNS do sistema, o perfil temporário do Chrome recebeu `200` dos três serviços por `192.168.31.147`.
 
 ## Credenciais no chaveiro
 
