@@ -12,6 +12,7 @@ MOC só pra humanos; o Claude usa `_index.md`.
 - [[claudinho]] — menu de atalhos no terminal (sessões claude/agy/opencode, pastas, codeburn, cf-tunnel, kcenv)
 - [[hotspot-minipc]] — ativar e desativar o hotspot do mini-PC com DHCP e internet pela Ethernet
 - [[kcenv]] — script que move segredos de .env pro Keychain e injeta no runtime
+- [[midia-minipc]] — Sonarr, Radarr, Prowlarr, qBittorrent e perfis 4K no mini-PC
 - [[opencode-cli-config]] — settings da CLI do opencode em cli.json (desligar abas persistentes)
 - [[opencode-le-claude-md]] — como o opencode lê o CLAUDE.md global (instructions) e o AGENTS.md
 - [[opencode-quota-codex]] — cota compartilhada via login ChatGPT, limites da API e consulta do saldo Codex
