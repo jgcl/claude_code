@@ -45,6 +45,14 @@ O perfil **Português (Brasil)** é o padrão de filmes e séries. O Bazarr cons
 
 O painel do MiniPC verifica `/api/system/ping` e oferece o link do Bazarr. O domínio tem HTTPS local pelo Caddy e acesso externo no túnel `media`, com a mesma política do Cloudflare Access do Sonarr. O usuário do Bazarr é `gabriel` e a senha está no Keychain do Mac como `BAZARR_PASSWORD`, no grupo `~/.config/kcenv/bazarr/.env`. A integração e o perfil persistem em `/Projects/media/bazarr/config/`.
 
+No Mac, copie a senha do Keychain para a área de transferência.
+
+```bash
+/usr/bin/security find-generic-password \
+  -s "kcenv:$HOME/.config/kcenv/bazarr" \
+  -a BAZARR_PASSWORD -w | /usr/bin/pbcopy
+```
+
 ## Migração de 2026-12-16
 
 A configuração veio da instância DigitalOcean. Foram migrados 8 perfis e 57 formatos personalizados para o Sonarr, e 7 perfis e 53 formatos para o Radarr, além dos limites de qualidade e ajustes de mídia aplicáveis. Os perfis **4K** foram criados depois da migração.
