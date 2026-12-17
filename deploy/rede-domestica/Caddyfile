@@ -115,6 +115,11 @@ prowlarr.joaogabriel.org {
 	reverse_proxy prowlarr:9696
 }
 
+bazarr.joaogabriel.org {
+	import lan_only
+	reverse_proxy bazarr:6767
+}
+
 qbittorrent.joaogabriel.org {
 	import lan_only
 	reverse_proxy qbittorrent:8082

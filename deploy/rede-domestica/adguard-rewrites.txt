@@ -7,6 +7,7 @@
 |radarr.joaogabriel.org|$client=192.168.31.0/24,dnsrewrite=192.168.31.147
 |prowlarr.joaogabriel.org|$client=192.168.31.0/24,dnsrewrite=192.168.31.147
 |qbittorrent.joaogabriel.org|$client=192.168.31.0/24,dnsrewrite=192.168.31.147
+|bazarr.joaogabriel.org|$client=192.168.31.0/24,dnsrewrite=192.168.31.147
 |minipc.joaogabriel.org|$client=192.168.31.0/24,dnsrewrite=192.168.31.147
 |minipc.local|$client=192.168.31.0/24,dnsrewrite=192.168.31.147
 |grafana.local|$client=192.168.31.0/24,dnsrewrite=192.168.31.147

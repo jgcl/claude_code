@@ -31,3 +31,7 @@ If there is no `.codegraph/` directory, skip CodeGraph entirely — indexing is 
 ## Projetos remotos
 
 Quando o projeto indicar um host remoto para execução, rode nele os comandos do projeto e valide pelo endereço que o usuário vai acessar.
+
+## Painel do MiniPC
+
+Ao adicionar, remover ou alterar o endereço de um serviço no MiniPC, atualize o cartão, o link e a checagem de disponibilidade em `minipc.joaogabriel.org`. Valide o painel publicado e o link antes de concluir a tarefa.
