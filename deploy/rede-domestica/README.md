@@ -25,9 +25,9 @@ No AdGuard Home, acrescente o conteúdo de [adguard-rewrites.txt](adguard-rewrit
 
 ## HTTPS local com certificado público
 
-Na LAN do Xiaomi, abra [minipc.home.joaogabriel.org](https://minipc.home.joaogabriel.org/) e use os links **HTTPS local**. A regra `*.home.joaogabriel.org` no AdGuard aponta os nomes para `192.168.31.147` apenas para clientes de `192.168.31.0/24`. O Caddy emite e renova o wildcard do Let's Encrypt por DNS-01, publicando o TXT temporário de validação na Cloudflare. Os serviços usam o certificado no Caddy do MiniPC e as rotas aceitam apenas a LAN do Xiaomi.
+Na LAN do Xiaomi, abra [minipc.home.joaogabriel.org](https://minipc.home.joaogabriel.org/) e use os links **HTTPS local**. A regra `*.home.joaogabriel.org` no AdGuard aponta os nomes para `192.168.31.147` para clientes de `192.168.31.0/24`. Na zona pública `joaogabriel.org` da Cloudflare, o registro `A` de nome `*.home` publica o mesmo IP privado em modo **DNS only**. Isso permite a resolução também pelo DNS seguro do Chrome. O Caddy emite e renova o wildcard do Let's Encrypt por DNS-01, publicando o TXT temporário de validação na Cloudflare. Os serviços usam o certificado no Caddy do MiniPC e as rotas aceitam apenas a LAN do Xiaomi.
 
-Ao adicionar um serviço, configure o endereço `<serviço>.home.joaogabriel.org` no Caddy e atualize o link e a checagem no painel. O wildcard do AdGuard já cobre esse nome. Confirme pela LAN e por um resolvedor público.
+Ao adicionar um serviço, configure o endereço `<serviço>.home.joaogabriel.org` no Caddy e atualize o link e a checagem no painel. Os wildcards do AdGuard e da Cloudflare já cobrem esse nome. As duas consultas abaixo devem retornar `192.168.31.147`. A checagem HTTPS deve rodar pela LAN.
 
 ```sh
 dig @192.168.31.147 grafana.home.joaogabriel.org A +short
