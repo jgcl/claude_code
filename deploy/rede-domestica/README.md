@@ -39,6 +39,14 @@ Ao alterar os endereços, atualize as regras no AdGuard e reinicie `minipc-local
 
 De um cliente na LAN, confirme os endereços com `dig @192.168.31.147 minipc.local A` e com o resolvedor do sistema. Teste o painel, os links e o status na porta HTTPS. O painel público também lista os serviços locais.
 
+## Jellyfin na TV Samsung
+
+No aplicativo da TV, use `http://192.168.31.147:8096` quando conectado à rede do Xiaomi. O Caddy publica essa porta apenas no IP da LAN e aceita clientes da sub-rede `192.168.31.0/24`. Os endereços HTTPS `https://jellyfin.local/` e `https://jellyfin.joaogabriel.org/` continuam disponíveis.
+
+## Monitoramento fora de casa
+
+Prometheus, Alertmanager, cAdvisor, Node Exporter, Blackbox Exporter, Smokeping e Speedtest Exporter têm links públicos no painel. Eles usam o túnel `minipc`, que valida o token da aplicação **Monitoramento do MiniPC** no Cloudflare Access antes de encaminhar para o Caddy. As rotas de monitoramento escutam na porta interna `8080` e aceitam o conector na rede Docker `rede-domestica_minipc-tunnel` (`172.29.0.0/16`). O Blackbox Exporter disponibiliza as métricas. Na LAN, o AdGuard resolve os mesmos nomes `.joaogabriel.org` para o Caddy em `192.168.31.147`. O login do Cloudflare Access é exigido no caminho externo.
+
 ## Painel do MiniPC
 
 O painel está em `https://minipc.joaogabriel.org`. Na LAN do Xiaomi, o AdGuard aponta esse domínio para o Caddy local. Fora da LAN, o túnel dedicado `minipc` encaminha o domínio para `http://caddy:8080` com o host `minipc.joaogabriel.org`. A porta `8080` fica na rede Docker. No DNS público da Cloudflare, o CNAME de `minipc` aponta para o túnel com o proxy habilitado.

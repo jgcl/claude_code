@@ -9,6 +9,13 @@
 |qbittorrent.joaogabriel.org|$client=192.168.31.0/24,dnsrewrite=192.168.31.147
 |bazarr.joaogabriel.org|$client=192.168.31.0/24,dnsrewrite=192.168.31.147
 |minipc.joaogabriel.org|$client=192.168.31.0/24,dnsrewrite=192.168.31.147
+|prometheus.joaogabriel.org|$client=192.168.31.0/24,dnsrewrite=192.168.31.147
+|alertmanager.joaogabriel.org|$client=192.168.31.0/24,dnsrewrite=192.168.31.147
+|cadvisor.joaogabriel.org|$client=192.168.31.0/24,dnsrewrite=192.168.31.147
+|node-exporter.joaogabriel.org|$client=192.168.31.0/24,dnsrewrite=192.168.31.147
+|blackbox-exporter.joaogabriel.org|$client=192.168.31.0/24,dnsrewrite=192.168.31.147
+|smokeping.joaogabriel.org|$client=192.168.31.0/24,dnsrewrite=192.168.31.147
+|speedtest.joaogabriel.org|$client=192.168.31.0/24,dnsrewrite=192.168.31.147
 |minipc.local|$client=192.168.31.0/24,dnsrewrite=192.168.31.147
 |grafana.local|$client=192.168.31.0/24,dnsrewrite=192.168.31.147
 |bufunfa.local|$client=192.168.31.0/24,dnsrewrite=192.168.31.147

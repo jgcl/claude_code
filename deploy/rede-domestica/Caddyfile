@@ -125,10 +125,14 @@ qbittorrent.joaogabriel.org {
 	reverse_proxy qbittorrent:8082
 }
 
-(local_proxy) {
-	tls internal
+(lan_proxy) {
 	import lan_only
 	reverse_proxy {args[0]}
+}
+
+(local_proxy) {
+	tls internal
+	import lan_proxy {args[0]}
 }
 
 minipc.local {
@@ -154,6 +158,11 @@ adguard.local {
 
 jellyfin.local {
 	import local_proxy jellyfin-origin:8096
+}
+
+http://jellyfin.local:8096, http://192.168.31.147:8096 {
+	import lan_only
+	reverse_proxy jellyfin-origin:8096
 }
 
 seerr.local {
@@ -200,13 +209,17 @@ node-exporter.local {
 	import local_proxy node-exporter:9100
 }
 
+(blackbox_metrics) {
+	redir / /metrics 302
+	reverse_proxy /metrics blackbox-exporter:9115
+	respond 404
+}
+
 blackbox-exporter.local {
 	tls internal
 	route {
 		import lan_only
-		redir / /metrics 302
-		reverse_proxy /metrics blackbox-exporter:9115
-		respond 404
+		import blackbox_metrics
 	}
 }
 
@@ -216,4 +229,79 @@ smokeping.local {
 
 speedtest.local {
 	import local_proxy prometheus-speedtest-exporter:9469
+}
+
+(monitoring_tunnel) {
+	@outside_monitoring_tunnel not remote_ip 172.29.0.0/16
+	respond @outside_monitoring_tunnel 403
+	header >Cache-Control "private, no-store"
+}
+
+(public_monitoring_proxy) {
+	import monitoring_tunnel
+	reverse_proxy {args[0]} {
+		header_up X-Forwarded-Proto https
+	}
+}
+
+prometheus.joaogabriel.org {
+	import lan_proxy prometheus:9090
+}
+
+http://prometheus.joaogabriel.org:8080 {
+	import public_monitoring_proxy prometheus:9090
+}
+
+alertmanager.joaogabriel.org {
+	import lan_proxy alertmanager:9093
+}
+
+http://alertmanager.joaogabriel.org:8080 {
+	import public_monitoring_proxy alertmanager:9093
+}
+
+cadvisor.joaogabriel.org {
+	import lan_proxy cadvisor:8080
+}
+
+http://cadvisor.joaogabriel.org:8080 {
+	import public_monitoring_proxy cadvisor:8080
+}
+
+node-exporter.joaogabriel.org {
+	import lan_proxy node-exporter:9100
+}
+
+http://node-exporter.joaogabriel.org:8080 {
+	import public_monitoring_proxy node-exporter:9100
+}
+
+blackbox-exporter.joaogabriel.org {
+	route {
+		import lan_only
+		import blackbox_metrics
+	}
+}
+
+http://blackbox-exporter.joaogabriel.org:8080 {
+	route {
+		import monitoring_tunnel
+		import blackbox_metrics
+	}
+}
+
+smokeping.joaogabriel.org {
+	import lan_proxy prometheus-smokeping-exporter:9374
+}
+
+http://smokeping.joaogabriel.org:8080 {
+	import public_monitoring_proxy prometheus-smokeping-exporter:9374
+}
+
+speedtest.joaogabriel.org {
+	import lan_proxy prometheus-speedtest-exporter:9469
+}
+
+http://speedtest.joaogabriel.org:8080 {
+	import public_monitoring_proxy prometheus-speedtest-exporter:9469
 }

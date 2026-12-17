@@ -19,6 +19,7 @@ services:
     profiles: [local-https]
     ports:
       - "192.168.31.147:443:443/tcp"
+      - "192.168.31.147:8096:8096/tcp"
     networks:
       - adguard
       - bufunfa
