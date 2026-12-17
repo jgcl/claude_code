@@ -9,6 +9,10 @@
 	}
 }
 
+*.home.joaogabriel.org {
+	abort
+}
+
 (lan_only) {
 	@outside_lan not remote_ip 192.168.31.0/24
 	respond @outside_lan 403
@@ -42,7 +46,7 @@
 	}
 }
 
-minipc.joaogabriel.org {
+minipc.joaogabriel.org, minipc.home.joaogabriel.org {
 	route {
 		import lan_only
 		handle /caddy-local-ca.crt {
@@ -75,52 +79,52 @@ http://minipc.joaogabriel.org:8081 {
 	}
 }
 
-grafana.joaogabriel.org {
+grafana.joaogabriel.org, grafana.home.joaogabriel.org {
 	import lan_only
 	reverse_proxy grafana:3000
 }
 
-bufunfa.joaogabriel.org {
+bufunfa.joaogabriel.org, bufunfa.home.joaogabriel.org {
 	import lan_only
 	reverse_proxy web:80
 }
 
-adguard.joaogabriel.org {
+adguard.joaogabriel.org, adguard.home.joaogabriel.org {
 	import lan_only
 	reverse_proxy adguardhome:80
 }
 
-jellyfin.joaogabriel.org {
+jellyfin.joaogabriel.org, jellyfin.home.joaogabriel.org {
 	import lan_only
 	reverse_proxy jellyfin-origin:8096
 }
 
-seerr.joaogabriel.org {
+seerr.joaogabriel.org, seerr.home.joaogabriel.org {
 	import lan_only
 	reverse_proxy seerr:5055
 }
 
-sonarr.joaogabriel.org {
+sonarr.joaogabriel.org, sonarr.home.joaogabriel.org {
 	import lan_only
 	reverse_proxy sonarr:8989
 }
 
-radarr.joaogabriel.org {
+radarr.joaogabriel.org, radarr.home.joaogabriel.org {
 	import lan_only
 	reverse_proxy radarr:7878
 }
 
-prowlarr.joaogabriel.org {
+prowlarr.joaogabriel.org, prowlarr.home.joaogabriel.org {
 	import lan_only
 	reverse_proxy prowlarr:9696
 }
 
-bazarr.joaogabriel.org {
+bazarr.joaogabriel.org, bazarr.home.joaogabriel.org {
 	import lan_only
 	reverse_proxy bazarr:6767
 }
 
-qbittorrent.joaogabriel.org {
+qbittorrent.joaogabriel.org, qbittorrent.home.joaogabriel.org {
 	import lan_only
 	reverse_proxy qbittorrent:8082
 }
@@ -244,7 +248,7 @@ speedtest.local {
 	}
 }
 
-prometheus.joaogabriel.org {
+prometheus.joaogabriel.org, prometheus.home.joaogabriel.org {
 	import lan_proxy prometheus:9090
 }
 
@@ -252,7 +256,7 @@ http://prometheus.joaogabriel.org:8080 {
 	import public_monitoring_proxy prometheus:9090
 }
 
-alertmanager.joaogabriel.org {
+alertmanager.joaogabriel.org, alertmanager.home.joaogabriel.org {
 	import lan_proxy alertmanager:9093
 }
 
@@ -260,7 +264,7 @@ http://alertmanager.joaogabriel.org:8080 {
 	import public_monitoring_proxy alertmanager:9093
 }
 
-cadvisor.joaogabriel.org {
+cadvisor.joaogabriel.org, cadvisor.home.joaogabriel.org {
 	import lan_proxy cadvisor:8080
 }
 
@@ -268,7 +272,7 @@ http://cadvisor.joaogabriel.org:8080 {
 	import public_monitoring_proxy cadvisor:8080
 }
 
-node-exporter.joaogabriel.org {
+node-exporter.joaogabriel.org, node-exporter.home.joaogabriel.org {
 	import lan_proxy node-exporter:9100
 }
 
@@ -276,7 +280,7 @@ http://node-exporter.joaogabriel.org:8080 {
 	import public_monitoring_proxy node-exporter:9100
 }
 
-blackbox-exporter.joaogabriel.org {
+blackbox-exporter.joaogabriel.org, blackbox-exporter.home.joaogabriel.org {
 	route {
 		import lan_only
 		import blackbox_metrics
@@ -290,7 +294,7 @@ http://blackbox-exporter.joaogabriel.org:8080 {
 	}
 }
 
-smokeping.joaogabriel.org {
+smokeping.joaogabriel.org, smokeping.home.joaogabriel.org {
 	import lan_proxy prometheus-smokeping-exporter:9374
 }
 
@@ -298,7 +302,7 @@ http://smokeping.joaogabriel.org:8080 {
 	import public_monitoring_proxy prometheus-smokeping-exporter:9374
 }
 
-speedtest.joaogabriel.org {
+speedtest.joaogabriel.org, speedtest.home.joaogabriel.org {
 	import lan_proxy prometheus-speedtest-exporter:9469
 }
 

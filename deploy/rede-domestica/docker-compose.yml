@@ -50,12 +50,9 @@ services:
     volumes:
       - ./minipc/check.py:/app/check.py:ro
       - minipc_status:/status
-    networks:
-      - adguard
-      - bufunfa
-      - grafana
-      - jellyfin-proxy
-      - media-automation
+    network_mode: host
+    dns:
+      - 192.168.31.147
     restart: unless-stopped
 
   minipc-tunnel:

@@ -35,3 +35,4 @@
 |smokeping.local|$client=192.168.31.0/24,dnsrewrite=192.168.31.147
 |speedtest.local|$client=192.168.31.0/24,dnsrewrite=192.168.31.147
 /^(minipc|grafana|bufunfa|adguard|jellyfin|seerr|sonarr|radarr|prowlarr|qbittorrent|bazarr|prometheus|alertmanager|cadvisor|node-exporter|blackbox-exporter|smokeping|speedtest)\.local$/$client=~192.168.31.0/24,dnsrewrite=NXDOMAIN
+/^[a-z0-9-]+\.home\.joaogabriel\.org$/$client=192.168.31.0/24,dnsrewrite=192.168.31.147

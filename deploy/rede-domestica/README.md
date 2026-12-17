@@ -23,6 +23,18 @@ done
 
 No AdGuard Home, acrescente o conteúdo de [adguard-rewrites.txt](adguard-rewrites.txt) em **Filtros → Regras de filtragem personalizadas**. Confirme que os domínios resolvem para `192.168.31.147` via DNS do Xiaomi e abra os serviços por HTTPS. Para reverter, remova as linhas desse arquivo do AdGuard, confirme a resolução pública e pare o serviço com `docker compose stop caddy`.
 
+## HTTPS local com certificado público
+
+Na LAN do Xiaomi, abra [minipc.home.joaogabriel.org](https://minipc.home.joaogabriel.org/) e use os links **HTTPS local**. A regra `*.home.joaogabriel.org` no AdGuard aponta os nomes para `192.168.31.147` apenas para clientes de `192.168.31.0/24`. O Caddy emite e renova o wildcard do Let's Encrypt por DNS-01, publicando o TXT temporário de validação na Cloudflare. Os serviços usam o certificado no Caddy do MiniPC e as rotas aceitam apenas a LAN do Xiaomi.
+
+Ao adicionar um serviço, configure o endereço `<serviço>.home.joaogabriel.org` no Caddy e atualize o link e a checagem no painel. O wildcard do AdGuard já cobre esse nome. Confirme pela LAN e por um resolvedor público.
+
+```sh
+dig @192.168.31.147 grafana.home.joaogabriel.org A +short
+dig @1.1.1.1 grafana.home.joaogabriel.org A +short
+curl -fsS https://grafana.home.joaogabriel.org/api/health
+```
+
 ## Domínios .local
 
 Na LAN do Xiaomi, abra [minipc.local](https://minipc.local/) para ver os serviços e seus endereços. O Caddy só aceita essas rotas de clientes na sub-rede `192.168.31.0/24` e emite os certificados pela CA interna. Na primeira visita, baixe o certificado raiz em [minipc.joaogabriel.org](https://minipc.joaogabriel.org/caddy-local-ca.crt) pela LAN, instale-o como certificado confiável no dispositivo e abra o endereço `https://` do serviço. A CA fica no volume persistente `caddy_data`.
@@ -57,7 +69,7 @@ Guarde o token de execução do túnel em `~/.config/cloudflared/minipc/token`, 
 docker compose up -d --build caddy minipc-tunnel
 ```
 
-O `minipc-status` testa os serviços por HTTP dentro do Docker a cada 30 segundos. O painel marca os serviços que pedem login do Cloudflare Access fora da LAN. Para validar de um cliente na LAN, use `dig @192.168.31.147 minipc.joaogabriel.org A +short` e consulte `https://minipc.joaogabriel.org/api/status`. Para validar o caminho público, use a mesma URL com a resolução de um DNS público.
+O `minipc-status` consulta o AdGuard e testa os endereços `*.home.joaogabriel.org` por HTTPS a cada 30 segundos, com validação de certificado. O contêiner usa a rede do host para passar pela mesma restrição de LAN aplicada aos demais clientes. O painel marca os serviços que pedem login do Cloudflare Access fora da LAN. Para validar de um cliente na LAN, use `dig @192.168.31.147 minipc.joaogabriel.org A +short` e consulte `https://minipc.joaogabriel.org/api/status`. Para validar o caminho público, use a mesma URL com a resolução de um DNS público.
 
 ### Wi-Fi e clientes conectados
 
