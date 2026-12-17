@@ -22,6 +22,7 @@ MOC só pra humanos; o Claude usa `_index.md`.
 - [[session-recall]] — plugin que indexa as sessões e resume cada uma ao terminar (Sonnet 5.5)
 - [[ssh-keychain]] — regra e setup para todo token/passphrase de SSH ficar no Keychain do macOS
 - [[tunel-cloudflare]] — expor um app local por túnel temporário do Cloudflare (quick tunnel via Docker) pra abrir no celular
+- [[tv-samsung-cu7700]] — IP da Samsung CU7700, modo desenvolvedor e Litefin via Apps2Samsung
 - [[zsh-autocomplete]] — setup e troubleshooting do autocomplete do zsh
 
 ## Links
