@@ -45,6 +45,12 @@
 minipc.joaogabriel.org {
 	route {
 		import lan_only
+		handle /caddy-local-ca.crt {
+			header Content-Disposition `attachment; filename="minipc-local-ca.crt"`
+			root * /data/caddy/pki/authorities/local
+			rewrite * /root.crt
+			file_server
+		}
 		import minipc_wifi
 		import minipc
 	}
@@ -112,4 +118,97 @@ prowlarr.joaogabriel.org {
 qbittorrent.joaogabriel.org {
 	import lan_only
 	reverse_proxy qbittorrent:8082
+}
+
+(local_proxy) {
+	tls internal
+	import lan_only
+	reverse_proxy {args[0]}
+}
+
+minipc.local {
+	tls internal
+	route {
+		import lan_only
+		import minipc_wifi
+		import minipc
+	}
+}
+
+grafana.local {
+	import local_proxy grafana:3000
+}
+
+bufunfa.local {
+	import local_proxy web:80
+}
+
+adguard.local {
+	import local_proxy adguardhome:80
+}
+
+jellyfin.local {
+	import local_proxy jellyfin-origin:8096
+}
+
+seerr.local {
+	import local_proxy seerr:5055
+}
+
+sonarr.local {
+	import local_proxy sonarr:8989
+}
+
+radarr.local {
+	import local_proxy radarr:7878
+}
+
+prowlarr.local {
+	import local_proxy prowlarr:9696
+}
+
+qbittorrent.local {
+	import local_proxy qbittorrent:8082
+}
+
+bazarr.local {
+	tls internal
+	import lan_only
+	reverse_proxy bazarr:6767 {
+		header_up Host {upstream_hostport}
+	}
+}
+
+prometheus.local {
+	import local_proxy prometheus:9090
+}
+
+alertmanager.local {
+	import local_proxy alertmanager:9093
+}
+
+cadvisor.local {
+	import local_proxy cadvisor:8080
+}
+
+node-exporter.local {
+	import local_proxy node-exporter:9100
+}
+
+blackbox-exporter.local {
+	tls internal
+	route {
+		import lan_only
+		redir / /metrics 302
+		reverse_proxy /metrics blackbox-exporter:9115
+		respond 404
+	}
+}
+
+smokeping.local {
+	import local_proxy prometheus-smokeping-exporter:9374
+}
+
+speedtest.local {
+	import local_proxy prometheus-speedtest-exporter:9469
 }

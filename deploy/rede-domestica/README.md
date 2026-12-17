@@ -23,6 +23,22 @@ done
 
 No AdGuard Home, acrescente o conteúdo de [adguard-rewrites.txt](adguard-rewrites.txt) em **Filtros → Regras de filtragem personalizadas**. Confirme que os domínios resolvem para `192.168.31.147` via DNS do Xiaomi e abra os serviços por HTTPS. Para reverter, remova as linhas desse arquivo do AdGuard, confirme a resolução pública e pare o serviço com `docker compose stop caddy`.
 
+## Domínios .local
+
+Na LAN do Xiaomi, abra [minipc.local](https://minipc.local/) para ver os serviços e seus endereços. O Caddy só aceita essas rotas de clientes na sub-rede `192.168.31.0/24` e emite os certificados pela CA interna. Na primeira visita, baixe o certificado raiz em [minipc.joaogabriel.org](https://minipc.joaogabriel.org/caddy-local-ca.crt) pela LAN, instale-o como certificado confiável no dispositivo e abra o endereço `https://` do serviço. A CA fica no volume persistente `caddy_data`.
+
+O AdGuard responde aos nomes `.local` pelas regras personalizadas. O serviço `minipc-local-mdns` lê as mesmas regras versionadas e publica os nomes pelo Avahi na interface cabeada `enp2s0`. Instale a unidade no MiniPC a partir do diretório deste Compose.
+
+```sh
+sudo install -o root -g root -m 0644 minipc/minipc-local-mdns.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now minipc-local-mdns.service
+```
+
+Ao alterar os endereços, atualize as regras no AdGuard e reinicie `minipc-local-mdns.service` para anunciar a nova lista.
+
+De um cliente na LAN, confirme os endereços com `dig @192.168.31.147 minipc.local A` e com o resolvedor do sistema. Teste o painel, os links e o status na porta HTTPS. O painel público também lista os serviços locais.
+
 ## Painel do MiniPC
 
 O painel está em `https://minipc.joaogabriel.org`. Na LAN do Xiaomi, o AdGuard aponta esse domínio para o Caddy local. Fora da LAN, o túnel dedicado `minipc` encaminha o domínio para `http://caddy:8080` com o host `minipc.joaogabriel.org`. A porta `8080` fica na rede Docker. No DNS público da Cloudflare, o CNAME de `minipc` aponta para o túnel com o proxy habilitado.

@@ -53,6 +53,7 @@ services:
       - adguard
       - bufunfa
       - grafana
+      - jellyfin-proxy
       - media-automation
     restart: unless-stopped
 

@@ -1,0 +1,14 @@
+[Unit]
+Description=Nomes .local dos serviços do MiniPC
+Requires=avahi-daemon.service
+After=avahi-daemon.service
+PartOf=avahi-daemon.service
+
+[Service]
+User=gabriel
+ExecStart=/usr/bin/python3 -B /Projects/claude_code/deploy/rede-domestica/minipc/publish-mdns.py enp2s0
+Restart=on-failure
+RestartSec=3s
+
+[Install]
+WantedBy=avahi-daemon.service

@@ -34,6 +34,7 @@
     .status[data-state="offline"] { color: #ff9a9a; }
     .card-footer { display: flex; align-items: center; gap: .75rem; margin-top: auto; padding-top: .2rem; }
     .card-footer a { color: #a9d9ff; font-weight: 650; text-underline-offset: .2em; }
+    .local .access, .local #local-link { display: none; }
     .access { color: #b9c7cf; font-size: .875rem; }
     a:focus-visible { outline: 2px solid #a9d9ff; outline-offset: .25rem; border-radius: .125rem; }
     @media (min-width: 38rem) { ul { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
@@ -45,6 +46,7 @@
     <header>
       <h1>MiniPC</h1>
       <p>Os indicadores mostram se cada serviço responde no MiniPC. Fora de casa, os links marcados com <strong>Acesso protegido</strong> pedem login da Cloudflare.</p>
+      <p id="local-link"><a href="https://minipc.local/">Abrir painel da rede local</a> · <a href="/caddy-local-ca.crt">Baixar certificado da rede local</a></p>
     </header>
 
     <section aria-labelledby="wifi-heading">
@@ -86,6 +88,41 @@
           <p>Aplicativo de finanças pessoais. Use para registrar e consultar movimentações e acompanhar suas contas em um só lugar.</p>
           <div class="card-footer"><a href="https://bufunfa.joaogabriel.org/">Abrir Bufunfa</a></div>
         </li>
+        <li>
+          <div class="card-heading"><h3>Prometheus</h3><span class="status" data-service="prometheus">Verificando</span></div>
+          <p>Consulta de métricas e estado das coletas.</p>
+          <div class="card-footer"><a href="https://prometheus.local/query">Abrir Prometheus</a><span class="access">Rede local</span></div>
+        </li>
+        <li>
+          <div class="card-heading"><h3>Alertmanager</h3><span class="status" data-service="alertmanager">Verificando</span></div>
+          <p>Alertas ativos e silenciamentos.</p>
+          <div class="card-footer"><a href="https://alertmanager.local/">Abrir Alertmanager</a><span class="access">Rede local</span></div>
+        </li>
+        <li>
+          <div class="card-heading"><h3>cAdvisor</h3><span class="status" data-service="cadvisor">Verificando</span></div>
+          <p>Uso de recursos dos contêineres.</p>
+          <div class="card-footer"><a href="https://cadvisor.local/containers/">Abrir cAdvisor</a><span class="access">Rede local</span></div>
+        </li>
+        <li>
+          <div class="card-heading"><h3>Node Exporter</h3><span class="status" data-service="node-exporter">Verificando</span></div>
+          <p>Métricas do sistema operacional.</p>
+          <div class="card-footer"><a href="https://node-exporter.local/metrics">Abrir Node Exporter</a><span class="access">Rede local</span></div>
+        </li>
+        <li>
+          <div class="card-heading"><h3>Blackbox Exporter</h3><span class="status" data-service="blackbox-exporter">Verificando</span></div>
+          <p>Métricas do exportador de sondas.</p>
+          <div class="card-footer"><a href="https://blackbox-exporter.local/metrics">Abrir Blackbox Exporter</a><span class="access">Rede local</span></div>
+        </li>
+        <li>
+          <div class="card-heading"><h3>Smokeping</h3><span class="status" data-service="smokeping">Verificando</span></div>
+          <p>Métricas de latência e perda de pacotes.</p>
+          <div class="card-footer"><a href="https://smokeping.local/metrics">Abrir Smokeping</a><span class="access">Rede local</span></div>
+        </li>
+        <li>
+          <div class="card-heading"><h3>Speedtest Exporter</h3><span class="status" data-service="speedtest">Verificando</span></div>
+          <p>Painel do exportador de testes de velocidade.</p>
+          <div class="card-footer"><a href="https://speedtest.local/">Abrir Speedtest Exporter</a><span class="access">Rede local</span></div>
+        </li>
       </ul>
     </section>
 
@@ -119,6 +156,11 @@
           <div class="card-footer"><a href="https://prowlarr.joaogabriel.org/login">Abrir Prowlarr</a><span class="access">Acesso protegido</span></div>
         </li>
         <li>
+          <div class="card-heading"><h3>Bazarr</h3><span class="status" data-service="bazarr">Verificando</span></div>
+          <p>Busca legendas em português do Brasil para filmes e séries e salva os arquivos junto aos vídeos da biblioteca.</p>
+          <div class="card-footer"><a href="https://bazarr.local/login">Abrir Bazarr</a><span class="access">Rede local</span></div>
+        </li>
+        <li>
           <div class="card-heading"><h3>qBittorrent</h3><span class="status" data-service="qbittorrent">Verificando</span></div>
           <p>Cliente que baixa e compartilha arquivos pelo protocolo BitTorrent. Use o painel web para acompanhar a fila, a velocidade e o progresso dos downloads.</p>
           <div class="card-footer"><a href="https://qbittorrent.joaogabriel.org/">Abrir qBittorrent</a><span class="access">Acesso protegido</span></div>
@@ -128,6 +170,14 @@
   </main>
 
   <script>
+    if (location.hostname === 'minipc.local') {
+      document.body.classList.add('local');
+      for (const link of document.querySelectorAll('.card-footer a[href*=".joaogabriel.org/"]')) {
+        const url = new URL(link.href);
+        url.hostname = url.hostname.replace(/\.joaogabriel\.org$/, '.local');
+        link.href = url.href;
+      }
+    }
     const indicators = document.querySelectorAll('[data-service]');
     const wifiStatus = document.querySelector('#wifi-status');
     const wifiNetworks = document.querySelector('#wifi-networks');
