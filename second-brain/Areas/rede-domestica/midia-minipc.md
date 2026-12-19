@@ -43,7 +43,7 @@ O Prowlarr faz a sincronização completa dos indexadores com Sonarr e Radarr. O
 
 Em 2026-12-19, o qBittorrent v5.3.1 rodava com UID e GID `1000`. Todos os arquivos de download estavam legíveis pelo processo, e os quatro arquivos completos correspondiam aos tamanhos informados pelos torrents. Sonarr e Radarr preservavam os downloads completos para seed.
 
-A porta de peers `6881` TCP/UDP foi publicada no Compose em `192.168.31.147`. O Redmi encaminha a porta para o mini-PC e a Vivo encaminha para a WAN do Redmi. O teste externo confirmou a abertura TCP após configurar e renovar as regras. A configuração UDP foi confirmada no Docker e nos dois roteadores. O acesso UDP externo e o encaminhamento pela Goin ainda precisam de teste.
+A porta de peers `6881` foi inicialmente publicada e depois substituída, no mesmo dia, pela porta fixa `51413` TCP/UDP em `192.168.31.147`. O Compose define `TORRENTING_PORT=51413`, e a API confirmou a porta de escuta com a seleção aleatória desabilitada. O Redmi encaminha a porta para o mini-PC e a Vivo encaminha para a WAN do Redmi. As regras anteriores de 6881 foram removidas dos dois roteadores. O teste externo confirmou a abertura TCP de 51413 após configurar e renovar as regras. A configuração UDP foi confirmada no Docker e nos dois roteadores. O acesso UDP externo e o encaminhamento pela Goin ainda precisam de teste.
 
 O script `/Projects/media/ops/seed_port.py` verifica e restaura os encaminhamentos. O cron de `gabriel` executa a cada 15 minutos, após o boot e, com `--renew`, às 00h07 e 12h07 para renovar a concessão da Vivo. Veja a seção UPnP da nota [[roteadores]] e o README de `/Projects/media`.
 

@@ -37,16 +37,16 @@ Para salvar pelo endpoint do painel, leia as variáveis `sessionKey` e `curWebPa
 
 ### Encaminhamento de porta para seed
 
-Em 2026-12-19, a Vivo tinha IPv4 público, e a WAN do Redmi usava `192.168.15.8`. Foram criadas regras UPnP de porta `6881` TCP e UDP nos dois roteadores.
+Em 2026-12-19, a Vivo tinha IPv4 público, e a WAN do Redmi usava `192.168.15.8`. Foram criadas regras UPnP para a porta fixa `51413` TCP e UDP nos dois roteadores, substituindo as regras de 6881, que foram removidas.
 
 | Roteador | Destino interno | Concessão |
 | --- | --- | --- |
-| Vivo | `192.168.15.8:6881` (WAN do Redmi) | 24 horas |
-| Redmi | `192.168.31.147:6881` (mini-PC) | Sem prazo |
+| Vivo | `192.168.15.8:51413` (WAN do Redmi) | 24 horas |
+| Redmi | `192.168.31.147:51413` (mini-PC) | Sem prazo |
 
 O firmware da Vivo devolve porta interna zero em `GetSpecificPortMappingEntry`. A consulta `GetGenericPortMappingEntry` confirmou os destinos corretos. A renovação exige remover e recriar a regra existente, pois `AddPortMapping` devolve `ConflictInMappingEntry` ao tentar renovar diretamente. O script `/Projects/media/ops/seed_port.py` descobre os serviços IGD via SSDP, mantém as regras e verifica o resultado. O cron do usuário `gabriel` automatiza o processo.
 
-A conexão TCP de fora da rede foi validada com sucesso. O encaminhamento pela Goin e a conectividade UDP externa ainda não foram testados. A configuração do cliente e a estratégia de ratio estão na nota [[midia-minipc]].
+A conexão TCP de fora da rede para 51413 foi validada com sucesso. O encaminhamento pela Goin e a conectividade UDP externa ainda não foram testados. A configuração do cliente e a estratégia de ratio estão na nota [[midia-minipc]].
 
 ## DNS anunciado pelo DHCP
 
