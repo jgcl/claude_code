@@ -1,10 +1,10 @@
 ---
 title: Roteadores da rede doméstica
 aliases: [roteadores, modem da Vivo, modem da Goin, cofres dos roteadores]
-tags: [rede-domestica, roteador, kcenv, dual-wan, dns, adguard]
+tags: [rede-domestica, roteador, kcenv, dual-wan, dns, adguard, upnp]
 status: active
 created: 2026-12-04
-updated: 2026-12-17
+updated: 2026-12-19
 ---
 # Roteadores da rede doméstica
 
@@ -17,6 +17,23 @@ O Redmi recebe as duas WANs por cabo, uma do roteador da Vivo e outra do roteado
 | `goin` | FiberHome HG6245D, GPON | `RP2661` | `WKE2.094.277A01` | `http://192.168.1.1/` |
 
 Em 2026-12-04, os três painéis aceitaram login com as credenciais cadastradas pelo `kcenv` no Mac. O Redmi aceitou o login por HTTPS. Na Vivo e na Goin, o teste usou HTTP local.
+
+## UPnP
+
+Estado confirmado em 2026-12-19 a partir do mini-PC na LAN do Xiaomi.
+
+| Roteador | UPnP | Verificação |
+|---|---|---|
+| Xiaomi Redmi AX5400 | Habilitado | Resposta SSDP na porta UDP 1900, descrição IGD em `http://192.168.31.1:5351/rootDesc.xml` (MiniUPnPd 2.1) e consulta SOAP `GetStatusInfo` com HTTP 200 e estado `Connected`. |
+| Vivo Askey RTF8115VW | Habilitado | Estava desabilitado. Foi ativado pelo painel, que confirmou o novo estado. Depois da alteração, respondeu à consulta SSDP com `HTTP/1.1 200 OK`. |
+
+### Painel e API local da Vivo
+
+Em **Configurações → Rede Local → UPNP**, selecione **Habilitado** e clique em **Salvar**. O painel autenticado em `http://192.168.15.1/settings-local-network.asp` informa o estado na variável JavaScript `uPNP` (`0` desabilitado, `1` habilitado).
+
+O login usa o formulário em `/` e o endpoint `POST /cgi-bin/te_acceso_router.cgi`, com `curWebPage=/index.asp` e os campos `loginUsername` e `loginPassword` transformados pelo XOR de cada caractere com `0x1f`, conforme `/js/tools.js`. O formulário também envia dois campos `textfield`, com o usuário e a senha originais, nessa ordem. Preserve os cookies da sessão.
+
+Para salvar pelo endpoint do painel, leia as variáveis `sessionKey` e `curWebPage` da página de rede local e faça `GET /cgi-bin/te_upnp.cmd` com esses dois parâmetros e `enblUpnp=1` (habilitar) ou `enblUpnp=0` (desabilitar). Reabra a página de rede local para confirmar `uPNP`. A consulta SSDP unicast ao IP do roteador na porta UDP 1900 pode confirmar o serviço, usando `M-SEARCH` com `ST: urn:schemas-upnp-org:device:InternetGatewayDevice:1`.
 
 ## DNS anunciado pelo DHCP
 
