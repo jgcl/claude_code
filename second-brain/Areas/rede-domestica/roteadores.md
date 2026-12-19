@@ -85,7 +85,7 @@ Em 2026-12-19, os painéis da Vivo e do Xiaomi ganharam três endereços HTTPS c
 
 O Caddy encaminha para `192.168.15.1:80` e `192.168.31.1:80`, respectivamente. Para os domínios públicos, o túnel `minipc` exige o JWT da aplicação **Roteadores domésticos**, com política de acesso restrita a `gabriel@joaogabriel.org`. Na LAN do Xiaomi, todos os nomes resolvem para o Caddy em `192.168.31.147`; os nomes .local também são anunciados por mDNS e usam a CA interna instalada no dispositivo. O login no roteador usa as credenciais do próprio equipamento.
 
-Foram validados os seis endereços na LAN, os dois caminhos externos autenticados pelo Access e o login nos dois roteadores pelo navegador nos endereços `.home.joaogabriel.org`. Os cartões e os indicadores de disponibilidade estão no painel [minipc.joaogabriel.org](https://minipc.joaogabriel.org/). Em telas estreitas, o botão **Mostrar descrições** expande ou recolhe as descrições dos cartões.
+Foram validados os seis endereços na LAN, os dois caminhos externos autenticados pelo Access e o login nos dois roteadores pelo navegador nos endereços `.home.joaogabriel.org`. A CA `Caddy Local Authority - 2026 ECC Root` foi instalada no chaveiro de login do Mac com confiança SSL, após comparar o certificado obtido via SSH com o entregue pelo Caddy. O Chrome confirmou HTTP 200 nos dois nomes .local sem alerta de certificado. Os cartões e os indicadores de disponibilidade estão no painel [minipc.joaogabriel.org](https://minipc.joaogabriel.org/). Em telas estreitas, o botão **Mostrar descrições** expande ou recolhe as descrições dos cartões.
 
 ### DNS do Chrome
 
