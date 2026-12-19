@@ -4,7 +4,7 @@ aliases: [mídia no MiniPC, perfis 4K, pilha de mídia]
 tags: [rede-domestica, minipc, sonarr, radarr, prowlarr, qbittorrent, bazarr]
 status: active
 created: 2026-12-16
-updated: 2026-12-16
+updated: 2026-12-19
 ---
 # Mídia no mini-PC
 
@@ -38,6 +38,24 @@ O cliente aponta para `http://qbittorrent:8082` na rede Docker. Os downloads fic
 O Prowlarr faz a sincronização completa dos indexadores com Sonarr e Radarr. O TorrentLeech foi validado com a conta já configurada no Prowlarr do mini-PC. The Pirate Bay e TorrentDownload passaram nos testes e ficaram ativos.
 
 1337x e Uindex estão desativados por bloqueio de acesso. EBookBay está desativado por falha na validação TLS. BitRu, BitSearch e Torrent[CORE] estavam sem definição na versão instalada. Telegram e FlareSolverr ficaram fora da migração.
+
+## Seed do qBittorrent e ratio no TorrentLeech
+
+Em 2026-12-19, o qBittorrent v5.3.1 rodava com UID e GID `1000`. Todos os arquivos de download estavam legíveis pelo processo, e os quatro arquivos completos correspondiam aos tamanhos informados pelos torrents. Sonarr e Radarr preservavam os downloads completos para seed.
+
+A porta de peers `6881` TCP/UDP foi publicada no Compose em `192.168.31.147`. O Redmi encaminha a porta para o mini-PC e a Vivo encaminha para a WAN do Redmi. O teste externo confirmou a abertura TCP após configurar e renovar as regras. A configuração UDP foi confirmada no Docker e nos dois roteadores. O acesso UDP externo e o encaminhamento pela Goin ainda precisam de teste.
+
+O script `/Projects/media/ops/seed_port.py` verifica e restaura os encaminhamentos. O cron de `gabriel` executa a cada 15 minutos, após o boot e, com `--renew`, às 00h07 e 12h07 para renovar a concessão da Vivo. Veja a seção UPnP da nota [[roteadores]] e o README de `/Projects/media`.
+
+Na verificação, havia quatro torrents completos do TorrentLeech, três disponíveis para seed sem leechers conectados e um na fila. O upload acumulado era zero. Os trackers dos três torrents ativos informavam zero leechers. O qBittorrent já estava sem limite de velocidade de upload, ratio ou tempo de seed.
+
+### Ajustes recomendados (ainda não aplicados)
+
+Em **Settings → BitTorrent → Torrent Queueing**, aumentar o máximo de uploads ativos de 3 para 20 e o máximo de torrents ativos de 5 para 23. Manter três downloads simultâneos.
+
+Para melhorar o ratio, priorizar torrents recentes identificados como Freeleech, com muitos leechers em relação ao número de seeders, e manter os arquivos disponíveis continuamente. Conferir os requisitos de seed da classe da conta no TorrentLeech antes de remover um torrent.
+
+O timer `media-disk-guard.timer` pausa downloads incompletos quando o disco chega a 78% e permite retomada abaixo de 75%. Torrents completos continuam em seed. Com o disco a 73% na verificação, a recomendação foi começar com um torrent de 3 a 5 GB.
 
 ## Legendas PT-BR no Bazarr
 

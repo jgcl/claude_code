@@ -35,6 +35,19 @@ O login usa o formulário em `/` e o endpoint `POST /cgi-bin/te_acceso_router.cg
 
 Para salvar pelo endpoint do painel, leia as variáveis `sessionKey` e `curWebPage` da página de rede local e faça `GET /cgi-bin/te_upnp.cmd` com esses dois parâmetros e `enblUpnp=1` (habilitar) ou `enblUpnp=0` (desabilitar). Reabra a página de rede local para confirmar `uPNP`. A consulta SSDP unicast ao IP do roteador na porta UDP 1900 pode confirmar o serviço, usando `M-SEARCH` com `ST: urn:schemas-upnp-org:device:InternetGatewayDevice:1`.
 
+### Encaminhamento de porta para seed
+
+Em 2026-12-19, a Vivo tinha IPv4 público, e a WAN do Redmi usava `192.168.15.8`. Foram criadas regras UPnP de porta `6881` TCP e UDP nos dois roteadores.
+
+| Roteador | Destino interno | Concessão |
+| --- | --- | --- |
+| Vivo | `192.168.15.8:6881` (WAN do Redmi) | 24 horas |
+| Redmi | `192.168.31.147:6881` (mini-PC) | Sem prazo |
+
+O firmware da Vivo devolve porta interna zero em `GetSpecificPortMappingEntry`. A consulta `GetGenericPortMappingEntry` confirmou os destinos corretos. A renovação exige remover e recriar a regra existente, pois `AddPortMapping` devolve `ConflictInMappingEntry` ao tentar renovar diretamente. O script `/Projects/media/ops/seed_port.py` descobre os serviços IGD via SSDP, mantém as regras e verifica o resultado. O cron do usuário `gabriel` automatiza o processo.
+
+A conexão TCP de fora da rede foi validada com sucesso. O encaminhamento pela Goin e a conectividade UDP externa ainda não foram testados. A configuração do cliente e a estratégia de ratio estão na nota [[midia-minipc]].
+
 ## DNS anunciado pelo DHCP
 
 | Rede | DNS IPv4 primário | DNS IPv4 secundário |
@@ -81,4 +94,4 @@ Cada arquivo contém só o nome da variável e `=`. Use `kcenv run <arquivo.env>
 
 ## Links
 - Pai: [[MOC-Areas]]
-- Relacionadas: [[redmi-ax5400]], [[kcenv]], [[acesso-remoto-cloudflare]], [[financeiro2]]
+- Relacionadas: [[redmi-ax5400]], [[kcenv]], [[acesso-remoto-cloudflare]], [[financeiro2]], [[midia-minipc]]
