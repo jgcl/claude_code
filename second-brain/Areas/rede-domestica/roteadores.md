@@ -70,9 +70,22 @@ Em 2026-12-06, o teste com cada túnel parado confirmou que os três serviços r
 
 ### Domínios `*.home.joaogabriel.org`
 
-Na LAN do Xiaomi (`192.168.31.0/24`), o AdGuard resolve `*.home.joaogabriel.org` para `192.168.31.147`. O Caddy serve HTTPS com um certificado wildcard do Let's Encrypt e usa a Cloudflare para publicar o TXT temporário do desafio DNS-01. O Caddy aceita acesso a esses serviços apenas pela LAN do Xiaomi. Os 18 endereços estão listados em **HTTPS local** no [painel do MiniPC](https://minipc.home.joaogabriel.org/).
+Na LAN do Xiaomi (`192.168.31.0/24`), o AdGuard resolve `*.home.joaogabriel.org` para `192.168.31.147`. O Caddy serve HTTPS com um certificado wildcard do Let's Encrypt e usa a Cloudflare para publicar o TXT temporário do desafio DNS-01. O Caddy aceita acesso a esses serviços apenas pela LAN do Xiaomi. Os 20 endereços estão listados em **HTTPS local** no [painel do MiniPC](https://minipc.home.joaogabriel.org/).
 
 Na zona pública da Cloudflare, o registro `A` para `*.home.joaogabriel.org` tem valor `192.168.31.147` e modo **DNS only** (nuvem cinza). O IP privado é visível no DNS público. O acesso HTTPS ao MiniPC continua pela LAN do Xiaomi.
+
+### Acesso web aos roteadores
+
+Em 2026-12-19, os painéis da Vivo e do Xiaomi ganharam três endereços HTTPS cada.
+
+| Roteador | Público (Cloudflare Access) | HTTPS local | Privado (CA interna do Caddy) |
+|---|---|---|---|
+| Vivo | [vivo.joaogabriel.org](https://vivo.joaogabriel.org/) | [vivo.home.joaogabriel.org](https://vivo.home.joaogabriel.org/) | [vivo.local](https://vivo.local/) |
+| Xiaomi | [xiaomi.joaogabriel.org](https://xiaomi.joaogabriel.org/) | [xiaomi.home.joaogabriel.org](https://xiaomi.home.joaogabriel.org/) | [xiaomi.local](https://xiaomi.local/) |
+
+O Caddy encaminha para `192.168.15.1:80` e `192.168.31.1:80`, respectivamente. Para os domínios públicos, o túnel `minipc` exige o JWT da aplicação **Roteadores domésticos**, com política de acesso restrita a `gabriel@joaogabriel.org`. Na LAN do Xiaomi, todos os nomes resolvem para o Caddy em `192.168.31.147`; os nomes .local também são anunciados por mDNS e usam a CA interna instalada no dispositivo. O login no roteador usa as credenciais do próprio equipamento.
+
+Foram validados os seis endereços na LAN, os dois caminhos externos autenticados pelo Access e o login nos dois roteadores pelo navegador nos endereços `.home.joaogabriel.org`. Os cartões e os indicadores de disponibilidade estão no painel [minipc.joaogabriel.org](https://minipc.joaogabriel.org/). Em telas estreitas, o botão **Mostrar descrições** expande ou recolhe as descrições dos cartões.
 
 ### DNS do Chrome
 

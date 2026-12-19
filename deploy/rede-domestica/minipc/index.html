@@ -41,6 +41,11 @@
     header .address { margin: 0; }
     header a { color: #a9d9ff; }
     a:focus-visible { outline: 2px solid #a9d9ff; outline-offset: .25rem; border-radius: .125rem; }
+    #descriptions-toggle { display: none; color: #edf3f5; background: #17232d; border: 1px solid #334450; border-radius: .5rem; padding: .6rem .8rem; font: inherit; cursor: pointer; }
+    @media (max-width: 37.99rem) {
+      #descriptions-toggle { display: inline-block; margin-top: 1rem; }
+      main:not(.show-descriptions) li > p { display: none; }
+    }
     @media (min-width: 38rem) { ul { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
     @media (min-width: 61rem) { ul { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
   </style>
@@ -56,6 +61,7 @@
         <p class="address"><span>Público</span> <a href="https://minipc.joaogabriel.org/">https://minipc.joaogabriel.org/</a></p>
       </nav>
       <p><a href="https://minipc.joaogabriel.org/caddy-local-ca.crt">Baixar certificado HTTPS da rede local</a></p>
+      <button id="descriptions-toggle" type="button" aria-expanded="false">Mostrar descrições</button>
     </header>
 
     <section aria-labelledby="wifi-heading">
@@ -82,6 +88,37 @@
     <section aria-labelledby="geral">
       <h2 id="geral">Rede e ferramentas</h2>
       <ul>
+        <li>
+          <div class="card-heading"><h3>Roteador Vivo</h3><span class="status" data-service="vivo">Verificando</span></div>
+          <p>Painel de administração do modem Askey da Vivo.</p>
+          <div class="card-footer">
+            <p class="address"><span>HTTPS local</span> <a href="https://vivo.home.joaogabriel.org/">https://vivo.home.joaogabriel.org/</a></p>
+            <p class="address"><span>Privado</span> <a href="https://vivo.local/">https://vivo.local/</a></p>
+            <p class="address"><span>Público</span> <a href="https://vivo.joaogabriel.org/">https://vivo.joaogabriel.org/</a>
+              <span class="access">Acesso protegido</span>
+            </p>
+          </div>
+        </li>
+        <li>
+          <div class="card-heading"><h3>Roteador Xiaomi</h3><span class="status" data-service="xiaomi">Verificando</span></div>
+          <p>Painel de administração do Redmi AX5400.</p>
+          <div class="card-footer">
+            <p class="address"><span>HTTPS local</span> <a href="https://xiaomi.home.joaogabriel.org/">https://xiaomi.home.joaogabriel.org/</a></p>
+            <p class="address"><span>Privado</span> <a href="https://xiaomi.local/">https://xiaomi.local/</a></p>
+            <p class="address"><span>Público</span> <a href="https://xiaomi.joaogabriel.org/">https://xiaomi.joaogabriel.org/</a>
+              <span class="access">Acesso protegido</span>
+            </p>
+          </div>
+        </li>
+        <li>
+          <div class="card-heading"><h3>SSH do MiniPC</h3><span class="status" data-service="ssh">Verificando</span></div>
+          <p>Terminal remoto pelo túnel SSH dedicado. Requer cloudflared e Cloudflare Access no cliente.</p>
+          <div class="card-footer">
+            <p class="address"><span>SSH</span> <a href="ssh://gabriel@minipc.joaogabriel.org:22500">ssh gabriel@minipc.joaogabriel.org -p 22500</a>
+              <span class="access">Acesso protegido</span>
+            </p>
+          </div>
+        </li>
         <li>
           <div class="card-heading"><h3>Grafana</h3><span class="status" data-service="grafana">Verificando</span></div>
           <p>Painéis para acompanhar a saúde da rede e do servidor. Use para ver gráficos de latência, disponibilidade e consumo de recursos ao longo do tempo.</p>
@@ -270,6 +307,12 @@
   </main>
 
   <script>
+    const descriptionsToggle = document.querySelector('#descriptions-toggle');
+    descriptionsToggle.addEventListener('click', () => {
+      const expanded = document.querySelector('main').classList.toggle('show-descriptions');
+      descriptionsToggle.setAttribute('aria-expanded', expanded);
+      descriptionsToggle.textContent = expanded ? 'Ocultar descrições' : 'Mostrar descrições';
+    });
     const indicators = document.querySelectorAll('[data-service]');
     const wifiStatus = document.querySelector('#wifi-status');
     const wifiNetworks = document.querySelector('#wifi-networks');

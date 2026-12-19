@@ -1,3 +1,7 @@
+|xiaomi.local|$client=192.168.31.0/24,dnsrewrite=192.168.31.147
+|xiaomi.joaogabriel.org|$client=192.168.31.0/24,dnsrewrite=192.168.31.147
+|vivo.local|$client=192.168.31.0/24,dnsrewrite=192.168.31.147
+|vivo.joaogabriel.org|$client=192.168.31.0/24,dnsrewrite=192.168.31.147
 |grafana.joaogabriel.org|$client=192.168.31.0/24,dnsrewrite=192.168.31.147
 |bufunfa.joaogabriel.org|$client=192.168.31.0/24,dnsrewrite=192.168.31.147
 |adguard.joaogabriel.org|$client=192.168.31.0/24,dnsrewrite=192.168.31.147
@@ -34,5 +38,5 @@
 |blackbox-exporter.local|$client=192.168.31.0/24,dnsrewrite=192.168.31.147
 |smokeping.local|$client=192.168.31.0/24,dnsrewrite=192.168.31.147
 |speedtest.local|$client=192.168.31.0/24,dnsrewrite=192.168.31.147
-/^(minipc|grafana|bufunfa|adguard|jellyfin|seerr|sonarr|radarr|prowlarr|qbittorrent|bazarr|prometheus|alertmanager|cadvisor|node-exporter|blackbox-exporter|smokeping|speedtest)\.local$/$client=~192.168.31.0/24,dnsrewrite=NXDOMAIN
+/^(vivo|xiaomi|minipc|grafana|bufunfa|adguard|jellyfin|seerr|sonarr|radarr|prowlarr|qbittorrent|bazarr|prometheus|alertmanager|cadvisor|node-exporter|blackbox-exporter|smokeping|speedtest)\.local$/$client=~192.168.31.0/24,dnsrewrite=NXDOMAIN
 /^[a-z0-9-]+\.home\.joaogabriel\.org$/$client=192.168.31.0/24,dnsrewrite=192.168.31.147

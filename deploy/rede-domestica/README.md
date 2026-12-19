@@ -59,6 +59,17 @@ No aplicativo da TV, use `http://192.168.31.147:8096` quando conectado à rede d
 
 Prometheus, Alertmanager, cAdvisor, Node Exporter, Blackbox Exporter, Smokeping e Speedtest Exporter têm links públicos no painel. Eles usam o túnel `minipc`, que valida o token da aplicação **Monitoramento do MiniPC** no Cloudflare Access antes de encaminhar para o Caddy. As rotas de monitoramento escutam na porta interna `8080` e aceitam o conector na rede Docker `rede-domestica_minipc-tunnel` (`172.29.0.0/16`). O Blackbox Exporter disponibiliza as métricas. Na LAN, o AdGuard resolve os mesmos nomes `.joaogabriel.org` para o Caddy em `192.168.31.147`. O login do Cloudflare Access é exigido no caminho externo.
 
+## Roteadores Vivo e Xiaomi
+
+| Roteador | Origem HTTP | Público | HTTPS local | Privado |
+|---|---|---|---|---|
+| Vivo | `192.168.15.1` | [vivo.joaogabriel.org](https://vivo.joaogabriel.org/) | [vivo.home.joaogabriel.org](https://vivo.home.joaogabriel.org/) | [vivo.local](https://vivo.local/) |
+| Xiaomi | `192.168.31.1` | [xiaomi.joaogabriel.org](https://xiaomi.joaogabriel.org/) | [xiaomi.home.joaogabriel.org](https://xiaomi.home.joaogabriel.org/) | [xiaomi.local](https://xiaomi.local/) |
+
+O Caddy envia o Host do IP de origem e adapta os redirecionamentos HTTP absolutos e os cabeçalhos Origin e Referer dos próprios aliases. Os roteadores rejeitam o Host externo. Pela LAN, o AdGuard e o Avahi apontam os aliases ao MiniPC. Fora da LAN, os CNAMEs públicos apontam ao túnel `minipc`, que encaminha ambos os hosts a `http://caddy:8080`. A aplicação **Roteadores domésticos** do Cloudflare Access protege os dois hosts com a política de e-mail `gabriel@joaogabriel.org`; as regras de ingresso validam o JWT da aplicação (`originRequest.access.required: true`, time `jgcl88`). O login próprio de cada roteador continua necessário.
+
+Para testar a disponibilidade, o painel consulta `/login.asp` na Vivo e `/cgi-bin/luci/web` no Xiaomi pelos domínios HTTPS locais. O Caddy usa a CA interna para os nomes .local, conforme a seção anterior.
+
 ## Painel do MiniPC
 
 O painel está em `https://minipc.joaogabriel.org`. Na LAN do Xiaomi, o AdGuard aponta esse domínio para o Caddy local. Fora da LAN, o túnel dedicado `minipc` encaminha o domínio para `http://caddy:8080` com o host `minipc.joaogabriel.org`. A porta `8080` fica na rede Docker. No DNS público da Cloudflare, o CNAME de `minipc` aponta para o túnel com o proxy habilitado.
@@ -69,7 +80,7 @@ Guarde o token de execução do túnel em `~/.config/cloudflared/minipc/token`, 
 docker compose up -d --build caddy minipc-tunnel
 ```
 
-O `minipc-status` consulta o AdGuard e testa os endereços `*.home.joaogabriel.org` por HTTPS a cada 30 segundos, com validação de certificado. O contêiner usa a rede do host para passar pela mesma restrição de LAN aplicada aos demais clientes. O painel marca os serviços que pedem login do Cloudflare Access fora da LAN. Para validar de um cliente na LAN, use `dig @192.168.31.147 minipc.joaogabriel.org A +short` e consulte `https://minipc.joaogabriel.org/api/status`. Para validar o caminho público, use a mesma URL com a resolução de um DNS público.
+O `minipc-status` consulta o AdGuard e testa os endereços `*.home.joaogabriel.org` por HTTPS a cada 30 segundos, com validação de certificado. O contêiner usa a rede do host para passar pela mesma restrição de LAN aplicada aos demais clientes. O painel marca os serviços que pedem login do Cloudflare Access fora da LAN. Em telas estreitas, as descrições dos cartões ficam recolhidas por padrão e o botão **Mostrar descrições** alterna a visibilidade. O cartão SSH verifica o endpoint de prontidão do seu túnel dedicado e o banner do servidor SSH. Veja o [deploy do SSH](../minipc-ssh/README.md). Para validar de um cliente na LAN, use `dig @192.168.31.147 minipc.joaogabriel.org A +short` e consulte `https://minipc.joaogabriel.org/api/status`. Para validar o caminho público, use a mesma URL com a resolução de um DNS público.
 
 ### Wi-Fi e clientes conectados
 

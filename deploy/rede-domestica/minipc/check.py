@@ -1,12 +1,15 @@
 import json
+import socket
 import time
 from concurrent.futures import ThreadPoolExecutor
-from http.client import HTTPSConnection, HTTPException
+from http.client import HTTPConnection, HTTPSConnection, HTTPException
 from pathlib import Path
 
 
 SERVICES = {
     "minipc": "/",
+    "vivo": "/login.asp",
+    "xiaomi": "/cgi-bin/luci/web",
     "grafana": "/api/health",
     "adguard": "/login.html",
     "bufunfa": "/healthz",
@@ -38,6 +41,20 @@ def is_online(name, path):
         connection.close()
 
 
+def is_ssh_online():
+    connection = HTTPConnection("127.0.0.1", 22501, timeout=3)
+    try:
+        connection.request("GET", "/ready")
+        if connection.getresponse().status != 200:
+            return False
+        with socket.create_connection(("127.0.0.1", 22), timeout=3) as ssh:
+            return ssh.recv(256).startswith(b"SSH-")
+    except (OSError, HTTPException):
+        return False
+    finally:
+        connection.close()
+
+
 def monitor():
     output = Path("/status/status.json")
     temporary = output.with_suffix(".tmp")
@@ -48,6 +65,7 @@ def monitor():
                 checks[name] = executor.submit(is_online, name, path)
                 # Keep the DNS burst within the AdGuard limit shared by the LAN.
                 time.sleep(0.25)
+            checks["ssh"] = executor.submit(is_ssh_online)
             statuses = {name: check.result() for name, check in checks.items()}
             temporary.write_text(json.dumps({"checkedAt": int(time.time()), "services": statuses}))
             temporary.replace(output)
