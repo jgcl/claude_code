@@ -57,6 +57,35 @@ Para melhorar o ratio, priorizar torrents recentes identificados como Freeleech,
 
 O timer `media-disk-guard.timer` pausa downloads incompletos quando o disco chega a 78% e permite retomada abaixo de 75%. Torrents completos continuam em seed. Com o disco a 73% na verificação, a recomendação foi começar com um torrent de 3 a 5 GB.
 
+### Diagnóstico de upload zerado e WARP (2026-12-19)
+
+Uma segunda verificação encontrou cinco torrents, quatro em seed forçado e um download parado. Os arquivos existentes somavam 87,3 GB baixados e zero bytes enviados. O qBittorrent tinha upload global e por torrent sem limite. Havia 439 seeders e um leecher reportado no conjunto, com zero leechers conectados.
+
+A porta TCP 51413 estava acessível de fora da rede. O teste em [portchecker.io](https://portchecker.io/) retornou aberta e o `tcpdump` na interface `enp2s0` confirmou a chegada de um SYN externo ao mini-PC. O Redmi tinha WAN privada na rede da Vivo e os dois encaminhamentos TCP/UDP estavam configurados. Três envios HTTPS ao endpoint de teste da Cloudflare, de 25 MB cada, mediram 248,8 a 292,2 Mbps.
+
+Foi realizado um teste de envio BitTorrent com dois torrents privados sintéticos de 8 MiB, sem tracker público, e um peer controlado pela internet. A integridade do conteúdo recebido foi verificada por SHA-256.
+
+| Medição | qBittorrent direto | qBittorrent via WARP |
+|---|---|---|
+| Upload controlado | 44,39 Mbps (1,512 s) | 45,90 Mbps (1,462 s) |
+| Arquivo recebido | 8 MiB, íntegro | 8 MiB, íntegro |
+| Nós DHT | 346 | 0 |
+| Estado de conexão | `connected` | `firewalled` |
+| Upload dos torrents existentes | 0 bytes | 0 bytes durante 90 s |
+
+O peer do teste direto chegou à porta pública do mini-PC pela saída do WARP, enquanto o teste via proxy fez o qBittorrent iniciar a conexão com um receptor controlado nessa porta. Na repetição via proxy, a criptografia do protocolo BitTorrent foi desabilitada temporariamente para compatibilidade com o peer de teste, mantendo o túnel MASQUE criptografado. As rotas e os sentidos de estabelecimento das conexões eram diferentes, e houve uma medição bem-sucedida em cada condição. O resultado comprova que o upload BitTorrent direto funciona e não indicou vantagem relevante do WARP. O upload zerado dos torrents existentes é compatível com a ausência de leechers conectados. Um limite seletivo de velocidade exigiria medições repetidas com trajetos e condições comparáveis.
+
+#### Como o proxy do WARP foi testado
+
+O `warp-cli` 2026.9.3927.0 já estava instalado com MASQUE e desconectado. Foi usado em modo proxy local para direcionar apenas o tráfego configurado no qBittorrent pelo túnel. O proxy escuta em `127.0.0.1:40000` no host, inacessível diretamente do container. A rede Docker `media-automation` tinha gateway `172.28.0.1`, interface `br-731d14bf7021` e IP do qBittorrent `172.28.0.3`.
+
+- `warp-cli mode proxy`, `warp-cli proxy port 40000` e `warp-cli connect`.
+- Regra temporária do UFW restrita ao IP do qBittorrent e à porta TCP 40000 do gateway.
+- Serviço transitório `qbittorrent-warp-test.service` com `systemd-socket-activate -l 172.28.0.1:40000 /usr/lib/systemd/systemd-socket-proxyd 127.0.0.1:40000`.
+- No qBittorrent, SOCKS5 em `172.28.0.1:40000`, proxy para BitTorrent, peers e resolução de nomes habilitado e protocolo de peers TCP. A consulta a `https://www.cloudflare.com/cdn-cgi/trace` confirmou `warp=on` via SOCKS5 e `warp=off` nas conexões diretas do host e do Sonarr. O qBittorrent registrou erros SOCKS5 `End of file` durante o teste, e o DHT perdeu todos os nós.
+
+**Decisão: manter o WARP desconectado e o qBittorrent em conexão direta.** Foram restauradas as preferências originais, removidos o serviço transitório, a regra temporária do UFW, os torrents e os arquivos sintéticos. A porta TCP 51413 voltou a ser validada externamente, o qBittorrent ficou conectado e o DHT começou a recuperar nós. Os cinco torrents originais foram preservados. O contador global de upload da sessão inclui os 16 MiB sintéticos do diagnóstico. [Modos do WARP](https://developers.cloudflare.com/warp-client/warp-modes/)
+
 ## Legendas PT-BR no Bazarr
 
 O perfil **Português (Brasil)** é o padrão de filmes e séries. O Bazarr consulta Sonarr e Radarr por `sonarr:8989` e `radarr:7878` na rede `media-automation`. Ele busca legendas completas em PT-BR com SubF2M, YIFY Subtitles e TVsubtitles. Salva as legendas em UTF-8 junto ao vídeo e ajusta o sincronismo pelo áudio quando o resultado tem pontuação mais baixa. A verificação detectou PT-BR no filme já sincronizado com o Radarr.
