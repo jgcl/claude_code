@@ -20,6 +20,7 @@ SERVICES = {
     "prowlarr": "/ping",
     "bazarr": "/api/system/ping",
     "qbittorrent": "/",
+    "autobrr": "/",
     "prometheus": "/-/ready",
     "alertmanager": "/-/ready",
     "cadvisor": "/containers/",

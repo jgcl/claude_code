@@ -205,6 +205,10 @@ bazarr.home.joaogabriel.org {
 	import bazarr_lan
 }
 
+autobrr.home.joaogabriel.org {
+	import lan_proxy autobrr:7474
+}
+
 prometheus.local {
 	import local_proxy prometheus:9090
 }
