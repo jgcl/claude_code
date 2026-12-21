@@ -1,21 +1,23 @@
 ---
 title: Mídia no mini-PC
 aliases: [mídia no MiniPC, perfis 4K, pilha de mídia]
-tags: [rede-domestica, minipc, sonarr, radarr, prowlarr, qbittorrent, bazarr]
+tags: [rede-domestica, minipc, sonarr, radarr, prowlarr, qbittorrent, bazarr, autobrr, torrentleech]
 status: active
 created: 2026-12-16
-updated: 2026-12-19
+updated: 2026-12-21
 ---
 # Mídia no mini-PC
 
-A pilha roda no mini-PC `192.168.31.147`. O Compose e o README de operação ficam em `/Projects/media`, e as integrações usam a rede Docker `media-automation`. Na LAN, o Caddy atende os endereços HTTPS. O acesso externo passa pelo Cloudflare Access.
+A pilha roda no mini-PC `192.168.31.147`. O Compose e o README de operação ficam em `/Projects/media`, e as integrações usam a rede Docker `media-automation`. Na LAN, o Caddy atende os endereços HTTPS. As interfaces publicadas externamente usam o túnel de mídia, com autenticação conforme o serviço. O Autobrr tem acesso HTTPS pela LAN.
 
-| Aplicação | Versão em 2026-12-16 | Interface |
+| Aplicação | Versão verificada | Interface |
 | --- | --- | --- |
-| Sonarr | `5.0.0.3119` beta (`develop`), imagem fixada por digest | [Sonarr](https://sonarr.joaogabriel.org/login) |
-| Radarr | `7.0.3.10918` | [Radarr](https://radarr.joaogabriel.org/login) |
-| Prowlarr | `3.1.0.5799` | [Prowlarr](https://prowlarr.joaogabriel.org/login) |
-| Bazarr | `1.6.3` | [Bazarr](https://bazarr.joaogabriel.org/login) |
+| Sonarr | `5.0.0.3119` beta (`develop`), imagem fixada por digest (16/12) | [Sonarr](https://sonarr.joaogabriel.org/login) |
+| Radarr | `7.0.3.10918` (16/12) | [Radarr](https://radarr.joaogabriel.org/login) |
+| Prowlarr | `3.1.0.5799` (16/12) | [Prowlarr](https://prowlarr.joaogabriel.org/login) |
+| Bazarr | `1.6.3` (16/12) | [Bazarr](https://bazarr.joaogabriel.org/login) |
+| qBittorrent | `5.3.1` (21/12) | [qBittorrent](https://qbittorrent.joaogabriel.org/) |
+| Autobrr | `v1.93.0` (21/12), imagem fixada por digest | [Autobrr HTTPS local](https://autobrr.home.joaogabriel.org/) |
 
 ## Perfis 4K
 
@@ -34,8 +36,9 @@ O cliente aponta para `http://qbittorrent:8082` na rede Docker. Os downloads fic
 | --- | --- | --- | --- |
 | Sonarr | `series` | `/media/downloads/series` | `/media/series` |
 | Radarr | `filmes` | `/media/downloads/filmes` | `/media/filmes` |
+| Autobrr | `autobrr` | `/media/downloads/autobrr` | — |
 
-O Prowlarr faz a sincronização completa dos indexadores com Sonarr e Radarr. O TorrentLeech foi validado com a conta já configurada no Prowlarr do mini-PC. The Pirate Bay e TorrentDownload passaram nos testes e ficaram ativos.
+O Prowlarr faz a sincronização completa dos indexadores com Sonarr e Radarr. Em 2026-12-21, o login do TorrentLeech no Prowlarr foi corrigido para o nickname `jgcl88`, pois a autenticação direta com o e-mail foi rejeitada. A senha existente foi preservada e o teste do indexador após a alteração retornou HTTP 200. The Pirate Bay e TorrentDownload passaram nos testes da migração e ficaram ativos.
 
 1337x e Uindex estão desativados por bloqueio de acesso. EBookBay está desativado por falha na validação TLS. BitRu, BitSearch e Torrent[CORE] estavam sem definição na versão instalada. Telegram e FlareSolverr ficaram fora da migração.
 
@@ -49,13 +52,22 @@ O script `/Projects/media/ops/seed_port.py` verifica e restaura os encaminhament
 
 Na verificação, havia quatro torrents completos do TorrentLeech, três disponíveis para seed sem leechers conectados e um na fila. O upload acumulado era zero. Os trackers dos três torrents ativos informavam zero leechers. O qBittorrent já estava sem limite de velocidade de upload, ratio ou tempo de seed.
 
-### Ajustes recomendados (ainda não aplicados)
+### Ajustes aplicados em 2026-12-21
 
-Em **Settings → BitTorrent → Torrent Queueing**, aumentar o máximo de uploads ativos de 3 para 20 e o máximo de torrents ativos de 5 para 23. Manter três downloads simultâneos.
+Em **Settings → BitTorrent → Torrent Queueing**, a fila ficou habilitada com 10 uploads, 3 downloads e 13 torrents ativos simultaneamente (`max_active_uploads=10`, `max_active_downloads=3`, `max_active_torrents=13`). O início forçado (`[F] Seeding`) e o Super Seeding foram desativados. Os cinco torrents completos ficaram disponíveis para seed normal, com upload sem limite de velocidade, ratio ou tempo de seed.
 
-Para melhorar o ratio, priorizar torrents recentes identificados como Freeleech, com muitos leechers em relação ao número de seeders, e manter os arquivos disponíveis continuamente. Conferir os requisitos de seed da classe da conta no TorrentLeech antes de remover um torrent.
+Um torrent de The Simpsons recém-adicionado manualmente ficou em `missingFiles` após a rejeição dos dados de retomada por divergência no tamanho de um arquivo. A rechecagem forçada (`Force recheck`) resolveu o erro, o tracker passou a funcionar e o download atingiu 100%. O tracker alternativo pode permanecer em “Não contactado ainda” enquanto o principal do mesmo nível funciona. A porta TCP 51413 foi novamente validada externamente.
 
-O timer `media-disk-guard.timer` pausa downloads incompletos quando o disco chega a 78% e permite retomada abaixo de 75%. Torrents completos continuam em seed. Com o disco a 73% na verificação, a recomendação foi começar com um torrent de 3 a 5 GB.
+DHT, PeX e LSD permanecem habilitados globalmente para torrents públicos. O qBittorrent desativa a descoberta de peers por esses mecanismos nos torrents marcados como privados, como os do TorrentLeech. O [wiki do TorrentLeech](https://wiki.torrentleech.org/doku.php/qbit_dht) orienta a desativação global.
+
+O timer `media-disk-guard.timer` pausa downloads incompletos quando o disco chega a 78% e permite retomada abaixo de 75%. Torrents completos continuam em seed.
+
+### Ratio no TorrentLeech (wiki consultado em 2026-12-21)
+
+- O ratio geral mínimo é 0,4 após 6 GB contabilizados de download. A regra de Hit and Run exige ratio 1:1 por torrent ou o tempo mínimo de seed da classe da conta, sendo 10 dias para usuários Registered. Isso também se aplica a FreeLeech. [Ratio](https://wiki.torrentleech.org/doku.php/user.ratio), [Hit and Run](https://wiki.torrentleech.org/doku.php/hnr)
+- FreeLeech contabiliza o upload sem somar o download ao ratio geral. Priorize lançamentos recentes com demanda real. O número de leechers pode incluir peers que baixaram apenas parte de um pacote. [FreeLeech](https://wiki.torrentleech.org/doku.php/freeleech), [Erros comuns](https://wiki.torrentleech.org/doku.php/common_mistakes)
+- Os TL Points acumulam mesmo com zero leechers. A taxa base é 0,04 ponto por hora por torrent ativo de pelo menos 10 MB, baixado integralmente pelo TorrentLeech. Há bônus por tamanho, classe e raridade, e limite de 200 torrents elegíveis simultâneos. Cross-seeding de arquivos correspondentes gera crédito de upload quando há transferência, mas não acumula TL Points. A troca de 90 pontos por 1 GB ou 300 pontos por 5 GB de crédito de upload estava disponível no wiki. Os cinco torrents completos verificados poderiam render cerca de 5,15 pontos por dia continuamente em Registered, se elegíveis. [TL Points](https://wiki.torrentleech.org/doku.php/tl_points)
+- Atender pedidos de reseed de conteúdo disponível rende 120% de crédito no primeiro envio completo. [Reseed requests](https://wiki.torrentleech.org/doku.php/reseed_requests)
 
 ### Diagnóstico de upload zerado e WARP (2026-12-19)
 
@@ -85,6 +97,30 @@ O `warp-cli` 2026.9.3927.0 já estava instalado com MASQUE e desconectado. Foi u
 - No qBittorrent, SOCKS5 em `172.28.0.1:40000`, proxy para BitTorrent, peers e resolução de nomes habilitado e protocolo de peers TCP. A consulta a `https://www.cloudflare.com/cdn-cgi/trace` confirmou `warp=on` via SOCKS5 e `warp=off` nas conexões diretas do host e do Sonarr. O qBittorrent registrou erros SOCKS5 `End of file` durante o teste, e o DHT perdeu todos os nós.
 
 **Decisão: manter o WARP desconectado e o qBittorrent em conexão direta.** Foram restauradas as preferências originais, removidos o serviço transitório, a regra temporária do UFW, os torrents e os arquivos sintéticos. A porta TCP 51413 voltou a ser validada externamente, o qBittorrent ficou conectado e o DHT começou a recuperar nós. Os cinco torrents originais foram preservados. O contador global de upload da sessão inclui os 16 MiB sintéticos do diagnóstico. [Modos do WARP](https://developers.cloudflare.com/warp-client/warp-modes/)
+
+## Autobrr e automação do TorrentLeech (2026-12-21)
+
+O Autobrr roda em Docker no Compose de `/Projects/media`, com a imagem oficial `ghcr.io/autobrr/autobrr:v1.93.0` fixada por digest, usuário/grupo 1000 e rede `media-automation`. A interface é [autobrr.home.joaogabriel.org](https://autobrr.home.joaogabriel.org/), disponível pela LAN. A configuração persistente fica em `/Projects/media/autobrr/config/`, ignorada pelo Git. A senha do usuário `gabriel` está no Keychain do Mac, no item `autobrr-minipc`. Para copiá-la à área de transferência:
+
+```bash
+/usr/bin/security find-generic-password -s autobrr-minipc -a gabriel -w | /usr/bin/pbcopy
+```
+
+O acesso RSS estava desativado no perfil do TorrentLeech. Foi habilitado em **Edit profile → RSS Options → Enable RSS Access**, e a chave RSS de 20 caracteres foi obtida pelo perfil e validada (HTTP 200, feed com 100 itens). A chave RSS fica no banco persistente do Autobrr. O bot `jgcl88_bot` conecta por TLS a `irc.torrentleech.org:7021` e monitora `#tlannounces`, com o indexador TorrentLeech habilitado. A chave RSS é distinta da passkey de anúncio dos torrents. [Guia do TorrentLeech para o Autobrr](https://wiki.torrentleech.org/doku.php/autobrr)
+
+| Configuração | Valor |
+| --- | --- |
+| Filtro ativo | TorrentLeech FreeLeech (15 GB) |
+| Tamanho | 10 MB a 3 GB por torrent |
+| Quantidade | 5 downloads no total (`EVER`), até 15 GB cumulativos pelo filtro |
+| Delay | 5 segundos após o anúncio |
+| Cliente | `http://qbittorrent:8082`, máximo de 1 download ativo para aceitar novo torrent |
+| Categoria e tag | `autobrr` |
+| Espaço livre | Checagem externa obrigatória com pelo menos 28 GiB disponíveis, incluindo margem de 3 GiB para preservar 25 GiB |
+
+O script `/Projects/media/ops/autobrr-space.sh` usa `df` na partição real dos downloads montada em modo somente leitura no Autobrr. O filtro rejeita novos torrents se a checagem falhar. O `media-disk-guard.timer` ainda pode pausar downloads antes desse limite conforme a ocupação do disco. Os torrents completos permanecem disponíveis para seed.
+
+Validação em 21/12: login HTTPS, teste do cliente qBittorrent, teste de aprovação e rejeição da reserva de disco, filtro ativo, indexador habilitado, IRC conectado e saudável, canal monitorado, cartão e checagem do Autobrr no painel local e público. O primeiro download elegível depende dos anúncios recebidos. Commits publicados em `main`: mídia `0627f6c` e painel `8bc3a04`. Consulte o [README do Compose de mídia](https://github.com/jgcl/media) e a [documentação do Autobrr](https://autobrr.com/).
 
 ## Legendas PT-BR no Bazarr
 

@@ -8,9 +8,11 @@ updated: 2026-12-21
 ---
 # Painel de serviços do MiniPC
 
-O painel publicado está em [minipc.joaogabriel.org](https://minipc.joaogabriel.org/), com 20 serviços em cinco abas: Rede e acesso (inclui Wi-Fi), Monitoramento e alertas, Métricas e diagnóstico, Aplicativos pessoais, e Filmes e séries.
+O painel publicado está em [minipc.joaogabriel.org](https://minipc.joaogabriel.org/), com 21 serviços em cinco abas: Rede e acesso (inclui Wi-Fi), Monitoramento e alertas, Métricas e diagnóstico, Aplicativos pessoais, e Filmes e séries.
 
 Em 2026-12-21, a divisão em abas foi publicada e o layout foi refinado com Impeccable. O cabeçalho ficou mais compacto, os endereços e certificado passaram a um controle expansível, os links têm área de toque de pelo menos 44 px e os cartões ocupam duas colunas no desktop. O arquivo de produção é `/Projects/claude_code/deploy/rede-domestica/minipc/index.html` no MiniPC. O commit da revisão é `39bacc4` em `main`.
+
+O Autobrr foi adicionado à aba Filmes e séries em 2026-12-21, com [HTTPS local](https://autobrr.home.joaogabriel.org/) e checagem de disponibilidade em `minipc/check.py` pelo endpoint `/`. O cartão e o status online foram validados também pelo endereço público do painel. Commit `8bc3a04` em `main`. A configuração da aplicação está em [[midia-minipc]].
 
 ## Alternativas de layout (Hallmark)
 
