@@ -40,8 +40,18 @@
     header nav { display: grid; gap: .4rem; margin-top: .85rem; }
     header .address { margin: 0; }
     header a { color: #a9d9ff; }
-    a:focus-visible { outline: 2px solid #a9d9ff; outline-offset: .25rem; border-radius: .125rem; }
+    a:focus-visible, button:focus-visible, [role="tabpanel"]:focus-visible { outline: 2px solid #a9d9ff; outline-offset: .25rem; border-radius: .125rem; }
     #descriptions-toggle { display: none; color: #edf3f5; background: #17232d; border: 1px solid #334450; border-radius: .5rem; padding: .6rem .8rem; font: inherit; cursor: pointer; }
+    .service-tabs { position: sticky; top: 0; z-index: 1; background: #101820; margin-top: 1.5rem; padding: .65rem 0; gap: .4rem; grid-template-columns: repeat(2, minmax(0, 1fr)); border-bottom: 1px solid #334450; }
+    .service-tabs:not([hidden]) { display: grid; }
+    .service-tabs button { min-height: 44px; padding: .5rem; border: 1px solid #334450; border-radius: .5rem; background: #17232d; color: #edf3f5; font: inherit; font-size: .95rem; font-weight: 650; line-height: 1.3; overflow-wrap: anywhere; cursor: pointer; }
+    .service-tabs button[aria-selected="true"] { background: #a9d9ff; border-color: #a9d9ff; color: #101820; }
+    .service-tabs button:last-child { grid-column: 1 / -1; }
+    [role="tabpanel"] { margin-top: 1.25rem; }
+    @media (min-width: 48rem) {
+      .service-tabs { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+      .service-tabs button:last-child { grid-column: auto; }
+    }
     @media (max-width: 37.99rem) {
       #descriptions-toggle { display: inline-block; margin-top: 1rem; }
       main:not(.show-descriptions) li > p { display: none; }
@@ -64,29 +74,16 @@
       <button id="descriptions-toggle" type="button" aria-expanded="false">Mostrar descrições</button>
     </header>
 
-    <section aria-labelledby="wifi-heading">
-      <h2 id="wifi-heading">Wi-Fi do MiniPC</h2>
-      <p id="wifi-status" role="status">Consultando o Wi-Fi…</p>
-      <div id="wifi-networks"></div>
-      <template id="wifi-network">
-        <article class="wifi-card">
-          <div class="card-heading">
-            <h3 data-ssid></h3>
-            <span class="wifi-count" data-count></span>
-          </div>
-          <p class="wifi-meta" data-channel></p>
-          <div class="wifi-table">
-            <table aria-label="Clientes conectados">
-              <thead><tr><th scope="col">Nome</th><th scope="col">IP</th><th scope="col">MAC</th><th scope="col">Sinal</th></tr></thead>
-              <tbody></tbody>
-            </table>
-          </div>
-        </article>
-      </template>
-    </section>
+    <div id="service-tabs" class="service-tabs" role="tablist" aria-label="Categorias de serviços" hidden>
+      <button type="button" id="aba-rede" role="tab" aria-controls="painel-rede" aria-selected="false" tabindex="-1">Rede e acesso</button>
+      <button type="button" id="aba-monitoramento" role="tab" aria-controls="painel-monitoramento" aria-selected="false" tabindex="-1">Monitoramento e alertas</button>
+      <button type="button" id="aba-metricas" role="tab" aria-controls="painel-metricas" aria-selected="false" tabindex="-1">Métricas e diagnóstico</button>
+      <button type="button" id="aba-aplicativos" role="tab" aria-controls="painel-aplicativos" aria-selected="false" tabindex="-1">Aplicativos pessoais</button>
+      <button type="button" id="aba-midia" role="tab" aria-controls="painel-midia" aria-selected="false" tabindex="-1">Filmes e séries</button>
+    </div>
 
-    <section aria-labelledby="geral">
-      <h2 id="geral">Rede e ferramentas</h2>
+    <section id="painel-rede" role="tabpanel" aria-labelledby="aba-rede" tabindex="0">
+      <h2 id="geral">Rede e acesso</h2>
       <ul>
         <li>
           <div class="card-heading"><h3>Roteador Vivo</h3><span class="status" data-service="vivo">Verificando</span></div>
@@ -111,24 +108,6 @@
           </div>
         </li>
         <li>
-          <div class="card-heading"><h3>SSH do MiniPC</h3><span class="status" data-service="ssh">Verificando</span></div>
-          <p>Terminal remoto pelo túnel SSH dedicado. Requer cloudflared e Cloudflare Access no cliente.</p>
-          <div class="card-footer">
-            <p class="address"><span>SSH</span> <a href="ssh://gabriel@minipc.joaogabriel.org:22500">ssh gabriel@minipc.joaogabriel.org -p 22500</a>
-              <span class="access">Acesso protegido</span>
-            </p>
-          </div>
-        </li>
-        <li>
-          <div class="card-heading"><h3>Grafana</h3><span class="status" data-service="grafana">Verificando</span></div>
-          <p>Painéis para acompanhar a saúde da rede e do servidor. Use para ver gráficos de latência, disponibilidade e consumo de recursos ao longo do tempo.</p>
-          <div class="card-footer">
-            <p class="address"><span>HTTPS local</span> <a href="https://grafana.home.joaogabriel.org/">https://grafana.home.joaogabriel.org/</a></p>
-            <p class="address"><span>Privado</span> <a href="https://grafana.local/">https://grafana.local/</a></p>
-            <p class="address"><span>Público</span> <a href="https://grafana.joaogabriel.org/">https://grafana.joaogabriel.org/</a></p>
-          </div>
-        </li>
-        <li>
           <div class="card-heading"><h3>AdGuard Home</h3><span class="status" data-service="adguard">Verificando</span></div>
           <p>Servidor DNS da casa. Traduz nomes de sites em endereços, pode bloquear domínios de anúncios e rastreadores e direciona os domínios dos serviços para o MiniPC na rede local.</p>
           <div class="card-footer">
@@ -138,12 +117,48 @@
           </div>
         </li>
         <li>
-          <div class="card-heading"><h3>Bufunfa</h3><span class="status" data-service="bufunfa">Verificando</span></div>
-          <p>Aplicativo de finanças pessoais. Use para registrar e consultar movimentações e acompanhar suas contas em um só lugar.</p>
+          <div class="card-heading"><h3>SSH do MiniPC</h3><span class="status" data-service="ssh">Verificando</span></div>
+          <p>Terminal remoto pelo túnel SSH dedicado. Requer cloudflared e Cloudflare Access no cliente.</p>
           <div class="card-footer">
-            <p class="address"><span>HTTPS local</span> <a href="https://bufunfa.home.joaogabriel.org/">https://bufunfa.home.joaogabriel.org/</a></p>
-            <p class="address"><span>Privado</span> <a href="https://bufunfa.local/">https://bufunfa.local/</a></p>
-            <p class="address"><span>Público</span> <a href="https://bufunfa.joaogabriel.org/">https://bufunfa.joaogabriel.org/</a></p>
+            <p class="address"><span>SSH</span> <a href="ssh://gabriel@minipc.joaogabriel.org:22500">ssh gabriel@minipc.joaogabriel.org -p 22500</a>
+              <span class="access">Acesso protegido</span>
+            </p>
+          </div>
+        </li>
+      </ul>
+
+      <section aria-labelledby="wifi-heading">
+        <h2 id="wifi-heading">Wi-Fi do MiniPC</h2>
+        <p id="wifi-status" role="status">Consultando o Wi-Fi…</p>
+        <div id="wifi-networks"></div>
+        <template id="wifi-network">
+          <article class="wifi-card">
+            <div class="card-heading">
+              <h3 data-ssid></h3>
+              <span class="wifi-count" data-count></span>
+            </div>
+            <p class="wifi-meta" data-channel></p>
+            <div class="wifi-table">
+              <table aria-label="Clientes conectados">
+                <thead><tr><th scope="col">Nome</th><th scope="col">IP</th><th scope="col">MAC</th><th scope="col">Sinal</th></tr></thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </article>
+        </template>
+      </section>
+    </section>
+
+    <section id="painel-monitoramento" role="tabpanel" aria-labelledby="aba-monitoramento" tabindex="0">
+      <h2 id="monitoramento">Monitoramento e alertas</h2>
+      <ul>
+        <li>
+          <div class="card-heading"><h3>Grafana</h3><span class="status" data-service="grafana">Verificando</span></div>
+          <p>Painéis para acompanhar a saúde da rede e do servidor. Use para ver gráficos de latência, disponibilidade e consumo de recursos ao longo do tempo.</p>
+          <div class="card-footer">
+            <p class="address"><span>HTTPS local</span> <a href="https://grafana.home.joaogabriel.org/">https://grafana.home.joaogabriel.org/</a></p>
+            <p class="address"><span>Privado</span> <a href="https://grafana.local/">https://grafana.local/</a></p>
+            <p class="address"><span>Público</span> <a href="https://grafana.joaogabriel.org/">https://grafana.joaogabriel.org/</a></p>
           </div>
         </li>
         <li>
@@ -168,6 +183,12 @@
             </p>
           </div>
         </li>
+      </ul>
+    </section>
+
+    <section id="painel-metricas" role="tabpanel" aria-labelledby="aba-metricas" tabindex="0">
+      <h2 id="metricas">Métricas e diagnóstico</h2>
+      <ul>
         <li>
           <div class="card-heading"><h3>cAdvisor</h3><span class="status" data-service="cadvisor">Verificando</span></div>
           <p>Uso de recursos dos contêineres.</p>
@@ -226,7 +247,22 @@
       </ul>
     </section>
 
-    <section aria-labelledby="midia">
+    <section id="painel-aplicativos" role="tabpanel" aria-labelledby="aba-aplicativos" tabindex="0">
+      <h2 id="aplicativos">Aplicativos pessoais</h2>
+      <ul>
+        <li>
+          <div class="card-heading"><h3>Bufunfa</h3><span class="status" data-service="bufunfa">Verificando</span></div>
+          <p>Aplicativo de finanças pessoais. Use para registrar e consultar movimentações e acompanhar suas contas em um só lugar.</p>
+          <div class="card-footer">
+            <p class="address"><span>HTTPS local</span> <a href="https://bufunfa.home.joaogabriel.org/">https://bufunfa.home.joaogabriel.org/</a></p>
+            <p class="address"><span>Privado</span> <a href="https://bufunfa.local/">https://bufunfa.local/</a></p>
+            <p class="address"><span>Público</span> <a href="https://bufunfa.joaogabriel.org/">https://bufunfa.joaogabriel.org/</a></p>
+          </div>
+        </li>
+      </ul>
+    </section>
+
+    <section id="painel-midia" role="tabpanel" aria-labelledby="aba-midia" tabindex="0">
       <h2 id="midia">Filmes e séries</h2>
       <p>Peça no Seerr. Sonarr ou Radarr encontram o título nas fontes configuradas no Prowlarr e enviam o torrent ao qBittorrent. Quando termina, eles organizam o arquivo na biblioteca. Você assiste no Jellyfin.</p>
       <ul>
@@ -307,6 +343,47 @@
   </main>
 
   <script>
+    const tabList = document.querySelector('#service-tabs');
+    const tabs = Array.from(tabList.querySelectorAll('[role="tab"]'));
+
+    function selectTab(activeTab) {
+      for (const tab of tabs) {
+        const active = tab === activeTab;
+        tab.setAttribute('aria-selected', active);
+        tab.tabIndex = active ? 0 : -1;
+        document.getElementById(tab.getAttribute('aria-controls')).hidden = !active;
+      }
+    }
+
+    for (const tab of tabs) {
+      tab.addEventListener('click', () => {
+        if (tab.getAttribute('aria-selected') === 'true') return;
+        const scrolled = tabList.getBoundingClientRect().top <= 0;
+        selectTab(tab);
+        if (scrolled) {
+          window.scrollTo(0, window.scrollY + document.querySelector('header').getBoundingClientRect().bottom);
+        }
+      });
+    }
+
+    tabList.addEventListener('keydown', event => {
+      const index = tabs.indexOf(event.target);
+      let next;
+      switch (event.key) {
+        case 'ArrowLeft': next = (index + tabs.length - 1) % tabs.length; break;
+        case 'ArrowRight': next = (index + 1) % tabs.length; break;
+        case 'Home': next = 0; break;
+        case 'End': next = tabs.length - 1; break;
+        default: return;
+      }
+      event.preventDefault();
+      tabs[next].click();
+      tabs[next].focus({ preventScroll: true });
+    });
+
+    selectTab(tabs[0]);
+    tabList.hidden = false;
+
     const descriptionsToggle = document.querySelector('#descriptions-toggle');
     descriptionsToggle.addEventListener('click', () => {
       const expanded = document.querySelector('main').classList.toggle('show-descriptions');
