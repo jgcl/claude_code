@@ -8,6 +8,7 @@ MOC só pra humanos; o Claude usa `_index.md`.
 
 ## Notas
 - [[acesso-remoto-cloudflare]] — acessar a rede de casa e o mini-PC por SSH via Cloudflare Zero Trust e WARP
+- [[armazenamento-minipc]] — alternativas para ampliar o SSD, migrar a mídia ou fundir o espaço na raiz
 - [[atualizar-python-go]] — como atualizar Python e Go no Mac via Homebrew
 - [[claudinho]] — menu de atalhos no terminal (sessões claude/agy/opencode, pastas, codeburn, cf-tunnel, kcenv)
 - [[hotspot-minipc]] — ativar e desativar o hotspot do mini-PC com DHCP e internet pela Ethernet

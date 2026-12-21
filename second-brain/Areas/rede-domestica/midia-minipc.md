@@ -169,4 +169,4 @@ A validação confirmou os perfis via HTTPS na LAN, a conexão com o qBittorrent
 ## Links
 
 - Pai: [[MOC-Areas]]
-- Relacionadas: [[acesso-remoto-cloudflare]], [[roteadores]], [[ssh-keychain]]
+- Relacionadas: [[acesso-remoto-cloudflare]], [[roteadores]], [[ssh-keychain]], [[armazenamento-minipc]]
