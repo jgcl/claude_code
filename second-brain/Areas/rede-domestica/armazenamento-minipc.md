@@ -8,9 +8,32 @@ updated: 2026-12-21
 ---
 # Armazenamento do MiniPC — opções de expansão
 
-**Estado em 2026-12-21:** planejamento. As duas opções foram investigadas por leitura e aguardam a escolha de Gabriel. Nenhuma alteração de partição ou migração foi executada.
+**Estado em 2026-12-21:** opção 1 concluída. A pilha de mídia usa uma partição dedicada de 683,7 GB, com os quatro torrents completos e os hardlinks preservados. A cópia antiga foi removida após a validação e a reinicialização do MiniPC.
 
 ## Disposição atual
+
+| Ordem física | Dispositivo | Capacidade decimal | Uso |
+| --- | --- | ---: | --- |
+| 1 | Espaço não alocado | 100,002 GB | Disponível |
+| 2 | `/dev/nvme0n1p2` | 199,999 GB | Ext4 montado em `/` |
+| 3 | `/dev/nvme0n1p3` | 16 GB | Swap |
+| 4 | `/dev/nvme0n1p4` | 512 MB | EFI montada em `/boot/efi` |
+| 5 | `/dev/nvme0n1p1` | 683,691 GB | Ext4 dedicado a `/Projects/media/data` |
+
+Após a migração, `df -h` mostrou 539 GiB livres na mídia (14% de ocupação) e 131 GiB livres na raiz (25% de ocupação). O sistema de arquivos da mídia tem 626 GiB de capacidade útil antes da reserva de 1%.
+
+A partição de mídia foi criada exclusivamente no espaço livre final do SSD, entre os setores 618188800 e 1953523711. A tabela das três partições anteriores foi conferida. A montagem persistente usa o UUID `49a58eed-00e9-4d53-862c-d9d4d96b4d0b` em `/etc/fstab`. O arquivo `/etc/systemd/system/docker.service.d/media-data.conf` contém `RequiresMountsFor=/Projects/media/data`, garantindo que o Docker espere pela montagem.
+
+### Execução e validação (21/12/2026)
+
+- Por decisão de Gabriel, a cópia da mídia foi realizada diretamente entre as partições do NVMe, com os serviços de mídia parados. O backup iniciado no Mac foi interrompido e o diretório `~/Downloads/minipc-media-backup-2026-12-21/` foi removido a pedido.
+- Foi mantido em `/var/backups/minipc-media-migration-2026-12-21/` um backup local de aproximadamente 635 MiB das configurações, tabela GPT anterior, `fstab` e inventários dos torrents. O arquivo de backup das configurações contém os quatro `.torrent` e quatro `.fastresume`, e sua soma SHA-256 foi validada. Esse backup fica no mesmo SSD.
+- A cópia de 82 GiB foi feita com `rsync -aHAX --numeric-ids`. A simulação posterior com checksums, ACLs, atributos estendidos, permissões e hardlinks terminou sem divergências. Os oito caminhos de arquivo correspondem a quatro grupos de hardlinks.
+- A nova partição foi montada no caminho original. Após reiniciar os serviços e o MiniPC, a montagem precedeu a inicialização do Docker. A API do qBittorrent confirmou os quatro torrents a 100%, os mesmos hashes, caminhos, categorias e estatísticas sem regressão, ao menos um tracker funcionando em cada torrent, um torrent enviando dados e três disponíveis para seed.
+- O timer `media-disk-guard.timer`, o filtro `autobrr-space` e os sistemas de arquivos vistos pelos contêineres foram validados. Todos os nove serviços do Compose voltaram a funcionar, Jellyfin e Seerr ficaram saudáveis, e o painel e o qBittorrent responderam com HTTP 200 nos endereços publicados.
+- A cópia temporária `/Projects/media/data-antes-migracao` foi removida somente após essas validações, liberando aproximadamente 82 GiB na raiz. O qBittorrent foi consultado novamente após a remoção e confirmou os quatro torrents completos. A mídia possui apenas a cópia ativa na nova partição do SSD.
+
+## Disposição anterior à migração
 
 SSD NVMe de 1 TB (`/dev/nvme0n1`, tabela GPT), com Linux Mint inicializado em UEFI. Disposição física verificada no MiniPC depois de liberar a antiga partição de 100 GB.
 
@@ -37,7 +60,7 @@ du -shx /Projects/media/data
 
 ## Opção 1 — mover torrents e biblioteca para uma partição de 684 GB
 
-**Opção recomendada para a pilha de mídia.** Cria uma partição Ext4 nos 683,7 GB livres no fim do SSD, deixa a área de 100 GB disponível e preserva as partições atuais de sistema, swap e EFI. O Linux pode permanecer iniciado durante a operação, com uma parada temporária dos serviços de mídia para concluir a cópia e trocar o ponto de montagem.
+**Procedimento planejado e executado em 21/12/2026.** O plano original previa backup externo dos dados. Gabriel optou pela cópia direta entre partições, conforme o registro acima. Cria uma partição Ext4 nos 683,7 GB livres no fim do SSD, deixa a área de 100 GB disponível e preserva as partições atuais de sistema, swap e EFI. O Linux pode permanecer iniciado durante a operação, com uma parada temporária dos serviços de mídia para concluir a cópia e trocar o ponto de montagem.
 
 É necessário migrar a árvore inteira `/Projects/media/data`, que contém `downloads/`, `filmes/` e `series/`. Sonarr e Radarr criam hardlinks da pasta de downloads para a biblioteca. A cópia precisa preservar esses vínculos e manter todas as pastas no mesmo sistema de arquivos. A configuração do qBittorrent, incluindo os arquivos `.torrent`, `.fastresume` e estatísticas, fica em `/Projects/media/qbittorrent/config/`. Os demais aplicativos também têm diretórios `config/` separados da biblioteca.
 
@@ -77,6 +100,8 @@ du -shx /Projects/media/data
 **Recuperação antes de remover a origem antiga:** parar os serviços, desfazer a montagem, corrigir a entrada de `/etc/fstab`, restaurar o nome do diretório original e testar o retorno dos serviços. A configuração do qBittorrent e dos outros aplicativos permanece na mesma localização.
 
 ## Opção 2 — fundir o espaço na partição raiz com GParted Live
+
+Este plano histórico foi elaborado para a disposição anterior à migração. Qualquer execução futura exige um novo levantamento da tabela de partições e dos dados da mídia.
 
 O objetivo é ter uma única raiz Ext4 de aproximadamente 984 GB (capacidade bruta), além da pequena EFI e do swap. Como a partição raiz é diretamente Ext4 e exige espaço contíguo, é preciso deslocar as partições que separam os espaços não alocados e mover o início da raiz. Layout proposto, da esquerda para a direita.
 

@@ -32,6 +32,8 @@ Cada aplicativo tem um perfil chamado **4K** em **Settings → Profiles**. Ambos
 
 O cliente aponta para `http://qbittorrent:8082` na rede Docker. Os downloads ficam em `/Projects/media/data/downloads` no host, montado em `/media/downloads` nos contêineres. Downloads incompletos ficam em `/media/downloads/incompletos`.
 
+Em 21/12/2026, toda a árvore `/Projects/media/data` foi migrada para a partição Ext4 dedicada `/dev/nvme0n1p1` (683,7 GB brutos). O sistema de arquivos tinha 539 GiB livres após a cópia dos 82 GiB de mídia. Os quatro torrents completos e os quatro grupos de hardlinks foram preservados. O qBittorrent confirmou os trackers e o seed depois da reinicialização e da remoção da cópia antiga. A montagem por UUID é obrigatória antes do Docker. Detalhes em [[armazenamento-minipc]].
+
 | Aplicação | Categoria do qBittorrent | Downloads | Biblioteca |
 | --- | --- | --- | --- |
 | Sonarr | `series` | `/media/downloads/series` | `/media/series` |
