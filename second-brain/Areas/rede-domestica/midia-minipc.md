@@ -62,6 +62,30 @@ DHT, PeX e LSD permanecem habilitados globalmente para torrents públicos. O qBi
 
 O timer `media-disk-guard.timer` pausa downloads incompletos quando o disco chega a 78% e permite retomada abaixo de 75%. Torrents completos continuam em seed.
 
+### Links do TorrentLeech
+
+| Recurso | Endereço |
+| --- | --- |
+| Site e login | [torrentleech.org](https://www.torrentleech.org/) |
+| Wiki, FAQ e dúvidas | [Wiki oficial](https://wiki.torrentleech.org/doku.php) |
+| Suporte ao vivo | [Chat de suporte](https://www.torrentleech.org/user/chat/guest) |
+| Fórum | [Fórum do TorrentLeech](https://forums.torrentleech.org/) |
+| Perfil e chave RSS | [Editar perfil de jgcl88](https://www.torrentleech.org/profile/jgcl88/edit) |
+| RSS dos 100 lançamentos mais recentes | `https://rss.torrentleech.org/<RSS_KEY>` |
+| Ativar RSS | [Guia RSS](https://wiki.torrentleech.org/doku.php/rss_-_how_to_automatically_download_torrents_with_utorrent) |
+| Configurar IRC | [Guia IRC](https://wiki.torrentleech.org/doku.php/how_to_join_tl_irc) |
+| Automatizar lançamentos | [Guia Autobrr do TorrentLeech](https://wiki.torrentleech.org/doku.php/autobrr) |
+| Diagnosticar upload lento ou zerado | [Why Are My Uploads So Slow?](https://wiki.torrentleech.org/doku.php/why_your_uploads_are_stuck_at_zero) |
+| Verificar conectividade | [Guia Connectable](https://wiki.torrentleech.org/doku.php/connectable) |
+| Regras gerais | [Site Rules](https://wiki.torrentleech.org/doku.php/siterules) |
+| Pontos e crédito de upload | [Marketplace da conta](https://www.torrentleech.org/profile/jgcl88/marketplace) |
+| Torrents que exigem seed | [Hit and Runs da conta](https://www.torrentleech.org/profile/jgcl88/hnr) |
+| Histórico de downloads e seed | [Snatchlist da conta](https://www.torrentleech.org/profile/jgcl88/snatchlist) |
+
+A URL completa do feed está em **Edit profile → RSS Options**. Substitua `<RSS_KEY>` pela chave privada de 20 caracteres exibida no perfil. A chave fica no perfil e na configuração do Autobrr. O feed foi validado com 100 itens. Caso use um cliente para consultar RSS periodicamente, o guia oficial exige intervalo superior a cinco minutos.
+
+O Autobrr recebe anúncios em tempo real pelo canal IRC `#tlannounces`. Quando um lançamento corresponde ao filtro, usa a chave RSS para obter o arquivo `.torrent` e o envia ao qBittorrent. A conexão IRC do bot `jgcl88_bot` foi validada como conectada, saudável e monitorando o canal.
+
 ### Ratio no TorrentLeech (wiki consultado em 2026-12-21)
 
 - O ratio geral mínimo é 0,4 após 6 GB contabilizados de download. A regra de Hit and Run exige ratio 1:1 por torrent ou o tempo mínimo de seed da classe da conta, sendo 10 dias para usuários Registered. Isso também se aplica a FreeLeech. [Ratio](https://wiki.torrentleech.org/doku.php/user.ratio), [Hit and Run](https://wiki.torrentleech.org/doku.php/hnr)
