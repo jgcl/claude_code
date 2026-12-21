@@ -18,6 +18,7 @@ MOC só pra humanos; o Claude usa `_index.md`.
 - [[opencode-quota-codex]] — cota compartilhada via login ChatGPT, limites da API e consulta do saldo Codex
 - [[opencode-web-chrome]] — abrir o opencode no Chrome ou no celular: pair, pair --remote (OpenTunnel), app mobile e senha fixa
 - [[opencode-plugin-crg-falha]] — erro "Plugin failed" do crg-plugin.ts no opencode e como resolver
+- [[painel-minipc]] — painel de serviços, cinco abas e prévias de layout aguardando avaliação
 - [[redmi-ax5400]] — API local e reservas DHCP do roteador Redmi AX5400
 - [[roteadores]] — modelos, endereços dos painéis e credenciais dos três roteadores no `kcenv`
 - [[session-recall]] — plugin que indexa as sessões e resume cada uma ao terminar (Sonnet 5.5)
