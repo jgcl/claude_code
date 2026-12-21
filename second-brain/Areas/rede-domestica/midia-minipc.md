@@ -62,7 +62,7 @@ Um torrent de The Simpsons recém-adicionado manualmente ficou em `missingFiles`
 
 DHT, PeX e LSD permanecem habilitados globalmente para torrents públicos. O qBittorrent desativa a descoberta de peers por esses mecanismos nos torrents marcados como privados, como os do TorrentLeech. O [wiki do TorrentLeech](https://wiki.torrentleech.org/doku.php/qbit_dht) orienta a desativação global.
 
-O timer `media-disk-guard.timer` verifica a ocupação a cada 10 segundos. O serviço tem `PAUSE_AT=78` e `RESUME_BELOW=75`: pausa downloads incompletos quando a ocupação reportada por `df` chega a 78% e permite retomada abaixo de 75%. Torrents completos continuam em seed. A configuração ativa foi conferida em 21/12/2026 após a migração, e o caminho monitorado `/Projects/media/data/downloads` está na partição dedicada de mídia.
+O timer `media-disk-guard.timer` verifica o espaço livre a cada 10 segundos em `/Projects/media/data/downloads`, na partição dedicada de mídia. Em 21/12/2026, Gabriel escolheu uma reserva de **300 GB livres** (GB decimais). A configuração em `/etc/media-disk-guard/settings` usa `PAUSE_FREE_GB=300` e `RESUME_FREE_GB=320`: pausa downloads incompletos quando há 300 GB livres ou menos, retomando os downloads pausados pela proteção quando há mais de 320 GB livres. Torrents completos continuam em seed. O modo anterior por percentual (`PAUSE_AT=78`, `RESUME_BELOW=75`) segue disponível caso os limites absolutos sejam retirados.
 
 ### Links do TorrentLeech
 
@@ -136,17 +136,17 @@ O acesso RSS estava desativado no perfil do TorrentLeech. Foi habilitado em **Ed
 
 | Configuração | Valor |
 | --- | --- |
-| Filtro ativo | TorrentLeech FreeLeech (15 GB) |
-| Tamanho | 10 MB a 3 GB por torrent |
-| Quantidade | 5 downloads no total (`EVER`), até 15 GB cumulativos pelo filtro |
+| Filtro ativo | TorrentLeech FreeLeech (até 30 GB) |
+| Tamanho | 10 MB a 30 GB por torrent |
+| Quantidade | Sem limite total (`max_downloads=0`) |
 | Delay | 5 segundos após o anúncio |
 | Cliente | `http://qbittorrent:8082`, máximo de 1 download ativo para aceitar novo torrent |
 | Categoria e tag | `autobrr` |
-| Espaço livre | Checagem externa obrigatória com pelo menos 28 GiB disponíveis, incluindo margem de 3 GiB para preservar 25 GiB |
+| Espaço livre | Tamanho do anúncio mais 300 GB decimais de reserva |
 
-O script `/Projects/media/ops/autobrr-space.sh` usa `df -Pk` na partição real dos downloads montada em modo somente leitura no Autobrr. Em 21/12/2026, o script no host e no contêiner foi conferido: exige pelo menos 28 GiB livres (25 GiB de reserva mais 3 GiB de margem para cada torrent elegível). O filtro rejeita novos torrents se a checagem falhar. O `media-disk-guard.timer` ainda pode pausar downloads antes desse limite conforme a ocupação do disco. Os torrents completos permanecem disponíveis para seed.
+O script `/Projects/media/ops/autobrr-space.sh` usa `df -Pk` na partição real dos downloads montada em modo somente leitura no Autobrr. O filtro externo recebe `{{.Size}}`, o tamanho anunciado em bytes, e exige espaço para esse torrent mais 300 GB (300.000.000.000 bytes). Um tamanho ausente ou inválido é rejeitado. O timer do MiniPC protege a mesma reserva, pausando downloads incompletos quando necessário. Torrents completos permanecem disponíveis para seed. [Macros de filtros do Autobrr](https://autobrr.com/filters/macros).
 
-Validação em 21/12: login HTTPS, teste do cliente qBittorrent, teste de aprovação e rejeição da reserva de disco, filtro ativo, indexador habilitado, IRC conectado e saudável, canal monitorado, cartão e checagem do Autobrr no painel local e público. O primeiro download elegível depende dos anúncios recebidos. Commits publicados em `main`: mídia `0627f6c` e painel `8bc3a04`. Consulte o [README do Compose de mídia](https://github.com/jgcl/media) e a [documentação do Autobrr](https://autobrr.com/).
+Validação inicial em 21/12: login HTTPS, teste do cliente qBittorrent, teste de aprovação e rejeição da reserva de disco, filtro ativo, indexador habilitado, IRC conectado e saudável, canal monitorado, cartão e checagem do Autobrr no painel local e público. A configuração inicial limitava o filtro a 3 GB por torrent, cinco downloads no total (EVER) e reserva de 25 GiB. Após a expansão do disco, Gabriel escolheu 30 GB por torrent, sem limite total, e reserva de 300 GB. A alteração foi validada pela API e pelo banco do Autobrr, pelos testes de limite do script no contêiner e pelos testes unitários do protetor de disco. Um anúncio FreeLeech de 22,8 GB foi aceito e chegou ao qBittorrent na categoria `autobrr`, inicialmente aguardando peers. Commits publicados em `main`: mídia `0627f6c` e `d0762d9`, painel `8bc3a04`. Consulte o [README do Compose de mídia](https://github.com/jgcl/media) e a [documentação do Autobrr](https://autobrr.com/).
 
 ## Legendas PT-BR no Bazarr
 

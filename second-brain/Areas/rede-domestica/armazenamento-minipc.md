@@ -20,7 +20,7 @@ updated: 2026-12-21
 | 4 | `/dev/nvme0n1p4` | 512 MB | EFI montada em `/boot/efi` |
 | 5 | `/dev/nvme0n1p1` | 683,691 GB | Ext4 dedicado a `/Projects/media/data` |
 
-Após a migração, `df -h` mostrou 539 GiB livres na mídia (14% de ocupação) e 131 GiB livres na raiz (25% de ocupação). O sistema de arquivos da mídia tem 626 GiB de capacidade útil antes da reserva de 1%.
+Após a migração, `df -h` mostrou 539 GiB livres na mídia (14% de ocupação) e 131 GiB livres na raiz (25% de ocupação). O sistema de arquivos da mídia tem 626 GiB de capacidade útil antes da reserva de 1%. A política de mídia passou a reservar 300 GB decimais livres: o Autobrr aceita torrents FreeLeech de até 30 GB sem limite de quantidade total, verificando também o tamanho de cada anúncio. A proteção do MiniPC pausa downloads a 300 GB livres ou menos e retoma acima de 320 GB. Detalhes em [[midia-minipc]].
 
 A partição de mídia foi criada exclusivamente no espaço livre final do SSD, entre os setores 618188800 e 1953523711. A tabela das três partições anteriores foi conferida. A montagem persistente usa o UUID `49a58eed-00e9-4d53-862c-d9d4d96b4d0b` em `/etc/fstab`. O arquivo `/etc/systemd/system/docker.service.d/media-data.conf` contém `RequiresMountsFor=/Projects/media/data`, garantindo que o Docker espere pela montagem.
 
