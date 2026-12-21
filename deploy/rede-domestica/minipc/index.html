@@ -6,72 +6,100 @@
   <base target="_blank">
   <title>MiniPC · Serviços</title>
   <style>
-    :root { color-scheme: dark; font: 100%/1.55 system-ui, sans-serif; }
+    :root { color-scheme: dark; font: 100%/1.5 system-ui, sans-serif; scroll-padding-top: 11rem; }
     * { box-sizing: border-box; }
     body { margin: 0; background: #101820; color: #edf3f5; }
-    main { width: min(100% - 2rem, 69rem); margin: 0 auto; padding: clamp(2rem, 6vw, 4.5rem) 0; }
+    main { width: min(100% - 2rem, 69rem); margin: 0 auto; padding: 1rem 0 2rem; }
     h1, h2, h3, p { margin: 0; }
-    h1 { font-size: clamp(2.65rem, 7vw, 4.5rem); letter-spacing: -.055em; line-height: 1.05; }
-    h2 { font-size: 1.625rem; line-height: 1.35; letter-spacing: -.02em; }
-    h3 { font-size: 1.16rem; }
+    h1 { font-size: 2rem; letter-spacing: -.025em; line-height: 1.2; }
+    h2 { font-size: 1.375rem; line-height: 1.3; letter-spacing: -.02em; }
+    h3 { font-size: 1.125rem; line-height: 1.35; }
     p { color: #b9c7cf; }
-    header p { margin-top: .85rem; }
-    section { margin-top: 2.25rem; }
-    section > p { max-width: 52rem; margin-top: .35rem; }
-    ul { list-style: none; padding: 0; margin: .9rem 0 0; display: grid; gap: .85rem; }
-    li, .wifi-card { display: flex; flex-direction: column; gap: .65rem; padding: 1.1rem; border: 1px solid #334450; border-radius: .75rem; background: #17232d; }
+    header { display: grid; gap: .25rem; }
+    .header-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; }
+    .panel-access { min-width: 0; font-size: .9375rem; }
+    .panel-access summary { width: fit-content; min-height: 44px; padding: .625rem 0; color: #a9d9ff; cursor: pointer; }
+    .panel-access summary:hover { color: #edf3f5; }
+    .panel-access > p { margin-top: .5rem; max-width: 65ch; }
+    .panel-access > p:last-child a { display: inline-block; min-height: 44px; padding: .625rem 0; }
+    header nav { display: grid; gap: .25rem; margin-top: .5rem; }
+    header a { color: #a9d9ff; }
+    section { margin-top: 1.5rem; }
+    section > p { max-width: 65ch; margin-top: .5rem; font-size: .9375rem; }
+    ul { list-style: none; padding: 0; margin: .75rem 0 0; display: grid; gap: .75rem; align-items: start; }
+    li, .wifi-card { display: flex; flex-direction: column; gap: .75rem; min-width: 0; padding: 1rem; border: 1px solid #334450; border-radius: .75rem; background: #17232d; }
     .card-heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .25rem .5rem; }
-    #wifi-networks { display: grid; gap: .85rem; }
-    .wifi-card { margin-top: .9rem; min-width: 0; }
-    .wifi-card h3 { overflow-wrap: anywhere; }
+    .card-heading h3 { min-width: 0; overflow-wrap: anywhere; }
+    li > p { padding-top: .75rem; border-top: 1px solid #334450; font-size: .9375rem; line-height: 1.5; }
+    #wifi-networks { display: grid; gap: .75rem; margin-top: .75rem; }
     .wifi-meta, .wifi-count { color: #b9c7cf; font-size: .875rem; }
     .wifi-table { overflow-x: auto; }
     .wifi-table table { width: 100%; border-collapse: collapse; text-align: left; font-size: .875rem; }
-    .wifi-table th, .wifi-table td { padding: .6rem .75rem .6rem 0; border-top: 1px solid #334450; white-space: nowrap; }
+    .wifi-table th, .wifi-table td { padding: .5rem .75rem .5rem 0; border-top: 1px solid #334450; white-space: nowrap; }
     .wifi-table th { color: #b9c7cf; font-weight: 600; }
-    .status { font-size: .875rem; color: #b9c7cf; display: inline-flex; align-items: center; gap: .42rem; }
-    .status::before { content: ""; width: .55rem; height: .55rem; border-radius: 50%; background: currentColor; }
+    .status { font-size: .875rem; color: #b9c7cf; display: inline-flex; align-items: center; gap: .375rem; }
+    .status::before { content: ""; width: .5rem; height: .5rem; border-radius: 50%; background: currentColor; }
     .status[data-state="online"] { color: #85e6a5; }
     .status[data-state="offline"] { color: #ff9a9a; }
-    .card-footer { display: grid; gap: .4rem; margin-top: auto; padding-top: .2rem; }
-    .address { display: grid; grid-template-columns: 3.6rem minmax(0, 1fr); gap: .1rem .45rem; font-size: .875rem; }
-    .address a { color: #a9d9ff; font-weight: 650; text-underline-offset: .2em; overflow-wrap: anywhere; }
-    .address .access { grid-column: 2; }
-    header nav { display: grid; gap: .4rem; margin-top: .85rem; }
-    header .address { margin: 0; }
-    header a { color: #a9d9ff; }
-    a:focus-visible, button:focus-visible, [role="tabpanel"]:focus-visible { outline: 2px solid #a9d9ff; outline-offset: .25rem; border-radius: .125rem; }
-    #descriptions-toggle { display: none; color: #edf3f5; background: #17232d; border: 1px solid #334450; border-radius: .5rem; padding: .6rem .8rem; font: inherit; cursor: pointer; }
-    .service-tabs { position: sticky; top: 0; z-index: 1; background: #101820; margin-top: 1.5rem; padding: .65rem 0; gap: .4rem; grid-template-columns: repeat(2, minmax(0, 1fr)); border-bottom: 1px solid #334450; }
+    .card-links { display: grid; gap: .25rem; }
+    .address { font-size: .875rem; }
+    .address a { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, auto); align-items: baseline; align-content: center; gap: .125rem .5rem; min-height: 44px; padding: .25rem .375rem; border-radius: .375rem; color: #a9d9ff; text-decoration: none; }
+    .address a:hover { background: #20313d; }
+    .address-label, .address .access { color: #b9c7cf; font-size: .8125rem; overflow-wrap: anywhere; }
+    .address-url { grid-column: 1 / -1; grid-row: 2; font-weight: 600; text-decoration: underline; text-underline-offset: .2em; overflow-wrap: anywhere; }
+    .address .access { grid-column: 2; grid-row: 1; font-size: .75rem; text-align: right; }
+    a:focus-visible, button:focus-visible, summary:focus-visible, [role="tabpanel"]:focus-visible { outline: 2px solid #a9d9ff; outline-offset: .125rem; }
+    #descriptions-toggle { display: none; min-height: 44px; color: #edf3f5; background: #17232d; border: 1px solid #334450; border-radius: .5rem; padding: .375rem .625rem; font: inherit; font-size: .875rem; cursor: pointer; }
+    #descriptions-toggle:hover { background: #20313d; }
+    .service-tabs { position: sticky; top: 0; z-index: 1; background: #101820; margin-top: .75rem; padding: .5rem 0; gap: .375rem; grid-template-columns: repeat(2, minmax(0, 1fr)); border-bottom: 1px solid #334450; }
     .service-tabs:not([hidden]) { display: grid; }
-    .service-tabs button { min-height: 44px; padding: .5rem; border: 1px solid #334450; border-radius: .5rem; background: #17232d; color: #edf3f5; font: inherit; font-size: .95rem; font-weight: 650; line-height: 1.3; overflow-wrap: anywhere; cursor: pointer; }
+    .service-tabs button { min-height: 44px; padding: .375rem .5rem; border: 1px solid #334450; border-radius: .5rem; background: #17232d; color: #edf3f5; font: inherit; font-size: .875rem; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; cursor: pointer; }
+    .service-tabs button:hover { background: #20313d; }
     .service-tabs button[aria-selected="true"] { background: #a9d9ff; border-color: #a9d9ff; color: #101820; }
     .service-tabs button:last-child { grid-column: 1 / -1; }
-    [role="tabpanel"] { margin-top: 1.25rem; }
+    [role="tabpanel"] { margin-top: 1rem; }
+    @media (min-width: 42rem) { ul { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
     @media (min-width: 48rem) {
+      :root { scroll-padding-top: 5rem; }
+      main { padding: 2rem 0 3rem; }
+      header { grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 1rem; }
+      .panel-access { justify-self: end; width: min(100%, 42rem); }
+      .panel-access summary { margin-left: auto; }
       .service-tabs { grid-template-columns: repeat(5, minmax(0, 1fr)); }
       .service-tabs button:last-child { grid-column: auto; }
     }
+    @media (min-width: 61rem) {
+      .address a { grid-template-columns: 5.5rem minmax(0, 1fr); }
+      .address-url { grid-column: 2; grid-row: 1; }
+      .address .access { grid-column: 2; grid-row: 2; text-align: left; }
+    }
     @media (max-width: 37.99rem) {
-      #descriptions-toggle { display: inline-block; margin-top: 1rem; }
+      #descriptions-toggle { display: inline-block; }
       main:not(.show-descriptions) li > p { display: none; }
     }
-    @media (min-width: 38rem) { ul { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-    @media (min-width: 61rem) { ul { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+    @media (max-height: 34rem) and (max-width: 47.99rem) {
+      :root { scroll-padding-top: 0; }
+      .service-tabs { position: static; }
+    }
   </style>
 </head>
 <body>
   <main>
     <header>
-      <h1>MiniPC</h1>
-      <p>Use os links <strong>HTTPS local</strong> ou <strong>Privado</strong> na rede de casa. Fora de casa, os links marcados com <strong>Acesso protegido</strong> pedem login da Cloudflare.</p>
-      <nav aria-label="Endereços do painel">
-        <p class="address"><span>HTTPS local</span> <a href="https://minipc.home.joaogabriel.org/">https://minipc.home.joaogabriel.org/</a></p>
-        <p class="address"><span>Privado</span> <a href="https://minipc.local/">https://minipc.local/</a></p>
-        <p class="address"><span>Público</span> <a href="https://minipc.joaogabriel.org/">https://minipc.joaogabriel.org/</a></p>
-      </nav>
-      <p><a href="https://minipc.joaogabriel.org/caddy-local-ca.crt">Baixar certificado HTTPS da rede local</a></p>
-      <button id="descriptions-toggle" type="button" aria-expanded="false">Mostrar descrições</button>
+      <div class="header-heading">
+        <h1>MiniPC</h1>
+        <button id="descriptions-toggle" type="button" aria-expanded="false">Mostrar descrições</button>
+      </div>
+      <details class="panel-access">
+        <summary>Endereços e certificado</summary>
+        <p>Use os links <strong>HTTPS local</strong> ou <strong>Privado</strong> na rede de casa. Fora de casa, os links marcados com <strong>Acesso protegido</strong> pedem login da Cloudflare.</p>
+        <nav aria-label="Endereços do painel">
+          <p class="address"><a href="https://minipc.home.joaogabriel.org/"><span class="address-label">HTTPS local</span> <span class="address-url">https://minipc.home.joaogabriel.org/</span></a></p>
+          <p class="address"><a href="https://minipc.local/"><span class="address-label">Privado</span> <span class="address-url">https://minipc.local/</span></a></p>
+          <p class="address"><a href="https://minipc.joaogabriel.org/"><span class="address-label">Público</span> <span class="address-url">https://minipc.joaogabriel.org/</span></a></p>
+        </nav>
+        <p><a href="https://minipc.joaogabriel.org/caddy-local-ca.crt">Baixar certificado HTTPS da rede local</a></p>
+      </details>
     </header>
 
     <div id="service-tabs" class="service-tabs" role="tablist" aria-label="Categorias de serviços" hidden>
@@ -87,43 +115,37 @@
       <ul>
         <li>
           <div class="card-heading"><h3>Roteador Vivo</h3><span class="status" data-service="vivo">Verificando</span></div>
-          <p>Painel de administração do modem Askey da Vivo.</p>
-          <div class="card-footer">
-            <p class="address"><span>HTTPS local</span> <a href="https://vivo.home.joaogabriel.org/">https://vivo.home.joaogabriel.org/</a></p>
-            <p class="address"><span>Privado</span> <a href="https://vivo.local/">https://vivo.local/</a></p>
-            <p class="address"><span>Público</span> <a href="https://vivo.joaogabriel.org/">https://vivo.joaogabriel.org/</a>
-              <span class="access">Acesso protegido</span>
-            </p>
+          <div class="card-links">
+            <p class="address"><a href="https://vivo.home.joaogabriel.org/"><span class="address-label">HTTPS local</span> <span class="address-url">https://vivo.home.joaogabriel.org/</span></a></p>
+            <p class="address"><a href="https://vivo.local/"><span class="address-label">Privado</span> <span class="address-url">https://vivo.local/</span></a></p>
+            <p class="address"><a href="https://vivo.joaogabriel.org/"><span class="address-label">Público</span> <span class="address-url">https://vivo.joaogabriel.org/</span> <span class="access">Acesso protegido</span></a></p>
           </div>
+          <p>Painel de administração do modem Askey da Vivo.</p>
         </li>
         <li>
           <div class="card-heading"><h3>Roteador Xiaomi</h3><span class="status" data-service="xiaomi">Verificando</span></div>
-          <p>Painel de administração do Redmi AX5400.</p>
-          <div class="card-footer">
-            <p class="address"><span>HTTPS local</span> <a href="https://xiaomi.home.joaogabriel.org/">https://xiaomi.home.joaogabriel.org/</a></p>
-            <p class="address"><span>Privado</span> <a href="https://xiaomi.local/">https://xiaomi.local/</a></p>
-            <p class="address"><span>Público</span> <a href="https://xiaomi.joaogabriel.org/">https://xiaomi.joaogabriel.org/</a>
-              <span class="access">Acesso protegido</span>
-            </p>
+          <div class="card-links">
+            <p class="address"><a href="https://xiaomi.home.joaogabriel.org/"><span class="address-label">HTTPS local</span> <span class="address-url">https://xiaomi.home.joaogabriel.org/</span></a></p>
+            <p class="address"><a href="https://xiaomi.local/"><span class="address-label">Privado</span> <span class="address-url">https://xiaomi.local/</span></a></p>
+            <p class="address"><a href="https://xiaomi.joaogabriel.org/"><span class="address-label">Público</span> <span class="address-url">https://xiaomi.joaogabriel.org/</span> <span class="access">Acesso protegido</span></a></p>
           </div>
+          <p>Painel de administração do Redmi AX5400.</p>
         </li>
         <li>
           <div class="card-heading"><h3>AdGuard Home</h3><span class="status" data-service="adguard">Verificando</span></div>
-          <p>Servidor DNS da casa. Traduz nomes de sites em endereços, pode bloquear domínios de anúncios e rastreadores e direciona os domínios dos serviços para o MiniPC na rede local.</p>
-          <div class="card-footer">
-            <p class="address"><span>HTTPS local</span> <a href="https://adguard.home.joaogabriel.org/">https://adguard.home.joaogabriel.org/</a></p>
-            <p class="address"><span>Privado</span> <a href="https://adguard.local/">https://adguard.local/</a></p>
-            <p class="address"><span>Público</span> <a href="https://adguard.joaogabriel.org/">https://adguard.joaogabriel.org/</a></p>
+          <div class="card-links">
+            <p class="address"><a href="https://adguard.home.joaogabriel.org/"><span class="address-label">HTTPS local</span> <span class="address-url">https://adguard.home.joaogabriel.org/</span></a></p>
+            <p class="address"><a href="https://adguard.local/"><span class="address-label">Privado</span> <span class="address-url">https://adguard.local/</span></a></p>
+            <p class="address"><a href="https://adguard.joaogabriel.org/"><span class="address-label">Público</span> <span class="address-url">https://adguard.joaogabriel.org/</span></a></p>
           </div>
+          <p>Servidor DNS da casa. Traduz nomes de sites em endereços, pode bloquear domínios de anúncios e rastreadores e direciona os domínios dos serviços para o MiniPC na rede local.</p>
         </li>
         <li>
           <div class="card-heading"><h3>SSH do MiniPC</h3><span class="status" data-service="ssh">Verificando</span></div>
-          <p>Terminal remoto pelo túnel SSH dedicado. Requer cloudflared e Cloudflare Access no cliente.</p>
-          <div class="card-footer">
-            <p class="address"><span>SSH</span> <a href="ssh://gabriel@minipc.joaogabriel.org:22500">ssh gabriel@minipc.joaogabriel.org -p 22500</a>
-              <span class="access">Acesso protegido</span>
-            </p>
+          <div class="card-links">
+            <p class="address"><a href="ssh://gabriel@minipc.joaogabriel.org:22500"><span class="address-label">SSH</span> <span class="address-url">ssh gabriel@minipc.joaogabriel.org -p 22500</span> <span class="access">Acesso protegido</span></a></p>
           </div>
+          <p>Terminal remoto pelo túnel SSH dedicado. Requer cloudflared e Cloudflare Access no cliente.</p>
         </li>
       </ul>
 
@@ -154,34 +176,30 @@
       <ul>
         <li>
           <div class="card-heading"><h3>Grafana</h3><span class="status" data-service="grafana">Verificando</span></div>
-          <p>Painéis para acompanhar a saúde da rede e do servidor. Use para ver gráficos de latência, disponibilidade e consumo de recursos ao longo do tempo.</p>
-          <div class="card-footer">
-            <p class="address"><span>HTTPS local</span> <a href="https://grafana.home.joaogabriel.org/">https://grafana.home.joaogabriel.org/</a></p>
-            <p class="address"><span>Privado</span> <a href="https://grafana.local/">https://grafana.local/</a></p>
-            <p class="address"><span>Público</span> <a href="https://grafana.joaogabriel.org/">https://grafana.joaogabriel.org/</a></p>
+          <div class="card-links">
+            <p class="address"><a href="https://grafana.home.joaogabriel.org/"><span class="address-label">HTTPS local</span> <span class="address-url">https://grafana.home.joaogabriel.org/</span></a></p>
+            <p class="address"><a href="https://grafana.local/"><span class="address-label">Privado</span> <span class="address-url">https://grafana.local/</span></a></p>
+            <p class="address"><a href="https://grafana.joaogabriel.org/"><span class="address-label">Público</span> <span class="address-url">https://grafana.joaogabriel.org/</span></a></p>
           </div>
+          <p>Painéis para acompanhar a saúde da rede e do servidor. Use para ver gráficos de latência, disponibilidade e consumo de recursos ao longo do tempo.</p>
         </li>
         <li>
           <div class="card-heading"><h3>Prometheus</h3><span class="status" data-service="prometheus">Verificando</span></div>
-          <p>Consulta de métricas e estado das coletas.</p>
-          <div class="card-footer">
-            <p class="address"><span>HTTPS local</span> <a href="https://prometheus.home.joaogabriel.org/query">https://prometheus.home.joaogabriel.org/query</a></p>
-            <p class="address"><span>Privado</span> <a href="https://prometheus.local/query">https://prometheus.local/query</a></p>
-            <p class="address"><span>Público</span> <a href="https://prometheus.joaogabriel.org/query">https://prometheus.joaogabriel.org/query</a>
-              <span class="access">Acesso protegido</span>
-            </p>
+          <div class="card-links">
+            <p class="address"><a href="https://prometheus.home.joaogabriel.org/query"><span class="address-label">HTTPS local</span> <span class="address-url">https://prometheus.home.joaogabriel.org/query</span></a></p>
+            <p class="address"><a href="https://prometheus.local/query"><span class="address-label">Privado</span> <span class="address-url">https://prometheus.local/query</span></a></p>
+            <p class="address"><a href="https://prometheus.joaogabriel.org/query"><span class="address-label">Público</span> <span class="address-url">https://prometheus.joaogabriel.org/query</span> <span class="access">Acesso protegido</span></a></p>
           </div>
+          <p>Consulta de métricas e estado das coletas.</p>
         </li>
         <li>
           <div class="card-heading"><h3>Alertmanager</h3><span class="status" data-service="alertmanager">Verificando</span></div>
-          <p>Alertas ativos e silenciamentos.</p>
-          <div class="card-footer">
-            <p class="address"><span>HTTPS local</span> <a href="https://alertmanager.home.joaogabriel.org/">https://alertmanager.home.joaogabriel.org/</a></p>
-            <p class="address"><span>Privado</span> <a href="https://alertmanager.local/">https://alertmanager.local/</a></p>
-            <p class="address"><span>Público</span> <a href="https://alertmanager.joaogabriel.org/">https://alertmanager.joaogabriel.org/</a>
-              <span class="access">Acesso protegido</span>
-            </p>
+          <div class="card-links">
+            <p class="address"><a href="https://alertmanager.home.joaogabriel.org/"><span class="address-label">HTTPS local</span> <span class="address-url">https://alertmanager.home.joaogabriel.org/</span></a></p>
+            <p class="address"><a href="https://alertmanager.local/"><span class="address-label">Privado</span> <span class="address-url">https://alertmanager.local/</span></a></p>
+            <p class="address"><a href="https://alertmanager.joaogabriel.org/"><span class="address-label">Público</span> <span class="address-url">https://alertmanager.joaogabriel.org/</span> <span class="access">Acesso protegido</span></a></p>
           </div>
+          <p>Alertas ativos e silenciamentos.</p>
         </li>
       </ul>
     </section>
@@ -191,58 +209,48 @@
       <ul>
         <li>
           <div class="card-heading"><h3>cAdvisor</h3><span class="status" data-service="cadvisor">Verificando</span></div>
-          <p>Uso de recursos dos contêineres.</p>
-          <div class="card-footer">
-            <p class="address"><span>HTTPS local</span> <a href="https://cadvisor.home.joaogabriel.org/containers/">https://cadvisor.home.joaogabriel.org/containers/</a></p>
-            <p class="address"><span>Privado</span> <a href="https://cadvisor.local/containers/">https://cadvisor.local/containers/</a></p>
-            <p class="address"><span>Público</span> <a href="https://cadvisor.joaogabriel.org/containers/">https://cadvisor.joaogabriel.org/containers/</a>
-              <span class="access">Acesso protegido</span>
-            </p>
+          <div class="card-links">
+            <p class="address"><a href="https://cadvisor.home.joaogabriel.org/containers/"><span class="address-label">HTTPS local</span> <span class="address-url">https://cadvisor.home.joaogabriel.org/containers/</span></a></p>
+            <p class="address"><a href="https://cadvisor.local/containers/"><span class="address-label">Privado</span> <span class="address-url">https://cadvisor.local/containers/</span></a></p>
+            <p class="address"><a href="https://cadvisor.joaogabriel.org/containers/"><span class="address-label">Público</span> <span class="address-url">https://cadvisor.joaogabriel.org/containers/</span> <span class="access">Acesso protegido</span></a></p>
           </div>
+          <p>Uso de recursos dos contêineres.</p>
         </li>
         <li>
           <div class="card-heading"><h3>Node Exporter</h3><span class="status" data-service="node-exporter">Verificando</span></div>
-          <p>Métricas do sistema operacional.</p>
-          <div class="card-footer">
-            <p class="address"><span>HTTPS local</span> <a href="https://node-exporter.home.joaogabriel.org/metrics">https://node-exporter.home.joaogabriel.org/metrics</a></p>
-            <p class="address"><span>Privado</span> <a href="https://node-exporter.local/metrics">https://node-exporter.local/metrics</a></p>
-            <p class="address"><span>Público</span> <a href="https://node-exporter.joaogabriel.org/metrics">https://node-exporter.joaogabriel.org/metrics</a>
-              <span class="access">Acesso protegido</span>
-            </p>
+          <div class="card-links">
+            <p class="address"><a href="https://node-exporter.home.joaogabriel.org/metrics"><span class="address-label">HTTPS local</span> <span class="address-url">https://node-exporter.home.joaogabriel.org/metrics</span></a></p>
+            <p class="address"><a href="https://node-exporter.local/metrics"><span class="address-label">Privado</span> <span class="address-url">https://node-exporter.local/metrics</span></a></p>
+            <p class="address"><a href="https://node-exporter.joaogabriel.org/metrics"><span class="address-label">Público</span> <span class="address-url">https://node-exporter.joaogabriel.org/metrics</span> <span class="access">Acesso protegido</span></a></p>
           </div>
+          <p>Métricas do sistema operacional.</p>
         </li>
         <li>
           <div class="card-heading"><h3>Blackbox Exporter</h3><span class="status" data-service="blackbox-exporter">Verificando</span></div>
-          <p>Métricas do exportador de sondas.</p>
-          <div class="card-footer">
-            <p class="address"><span>HTTPS local</span> <a href="https://blackbox-exporter.home.joaogabriel.org/metrics">https://blackbox-exporter.home.joaogabriel.org/metrics</a></p>
-            <p class="address"><span>Privado</span> <a href="https://blackbox-exporter.local/metrics">https://blackbox-exporter.local/metrics</a></p>
-            <p class="address"><span>Público</span> <a href="https://blackbox-exporter.joaogabriel.org/metrics">https://blackbox-exporter.joaogabriel.org/metrics</a>
-              <span class="access">Acesso protegido</span>
-            </p>
+          <div class="card-links">
+            <p class="address"><a href="https://blackbox-exporter.home.joaogabriel.org/metrics"><span class="address-label">HTTPS local</span> <span class="address-url">https://blackbox-exporter.home.joaogabriel.org/metrics</span></a></p>
+            <p class="address"><a href="https://blackbox-exporter.local/metrics"><span class="address-label">Privado</span> <span class="address-url">https://blackbox-exporter.local/metrics</span></a></p>
+            <p class="address"><a href="https://blackbox-exporter.joaogabriel.org/metrics"><span class="address-label">Público</span> <span class="address-url">https://blackbox-exporter.joaogabriel.org/metrics</span> <span class="access">Acesso protegido</span></a></p>
           </div>
+          <p>Métricas do exportador de sondas.</p>
         </li>
         <li>
           <div class="card-heading"><h3>Smokeping</h3><span class="status" data-service="smokeping">Verificando</span></div>
-          <p>Métricas de latência e perda de pacotes.</p>
-          <div class="card-footer">
-            <p class="address"><span>HTTPS local</span> <a href="https://smokeping.home.joaogabriel.org/metrics">https://smokeping.home.joaogabriel.org/metrics</a></p>
-            <p class="address"><span>Privado</span> <a href="https://smokeping.local/metrics">https://smokeping.local/metrics</a></p>
-            <p class="address"><span>Público</span> <a href="https://smokeping.joaogabriel.org/metrics">https://smokeping.joaogabriel.org/metrics</a>
-              <span class="access">Acesso protegido</span>
-            </p>
+          <div class="card-links">
+            <p class="address"><a href="https://smokeping.home.joaogabriel.org/metrics"><span class="address-label">HTTPS local</span> <span class="address-url">https://smokeping.home.joaogabriel.org/metrics</span></a></p>
+            <p class="address"><a href="https://smokeping.local/metrics"><span class="address-label">Privado</span> <span class="address-url">https://smokeping.local/metrics</span></a></p>
+            <p class="address"><a href="https://smokeping.joaogabriel.org/metrics"><span class="address-label">Público</span> <span class="address-url">https://smokeping.joaogabriel.org/metrics</span> <span class="access">Acesso protegido</span></a></p>
           </div>
+          <p>Métricas de latência e perda de pacotes.</p>
         </li>
         <li>
           <div class="card-heading"><h3>Speedtest Exporter</h3><span class="status" data-service="speedtest">Verificando</span></div>
-          <p>Painel do exportador de testes de velocidade.</p>
-          <div class="card-footer">
-            <p class="address"><span>HTTPS local</span> <a href="https://speedtest.home.joaogabriel.org/">https://speedtest.home.joaogabriel.org/</a></p>
-            <p class="address"><span>Privado</span> <a href="https://speedtest.local/">https://speedtest.local/</a></p>
-            <p class="address"><span>Público</span> <a href="https://speedtest.joaogabriel.org/">https://speedtest.joaogabriel.org/</a>
-              <span class="access">Acesso protegido</span>
-            </p>
+          <div class="card-links">
+            <p class="address"><a href="https://speedtest.home.joaogabriel.org/"><span class="address-label">HTTPS local</span> <span class="address-url">https://speedtest.home.joaogabriel.org/</span></a></p>
+            <p class="address"><a href="https://speedtest.local/"><span class="address-label">Privado</span> <span class="address-url">https://speedtest.local/</span></a></p>
+            <p class="address"><a href="https://speedtest.joaogabriel.org/"><span class="address-label">Público</span> <span class="address-url">https://speedtest.joaogabriel.org/</span> <span class="access">Acesso protegido</span></a></p>
           </div>
+          <p>Painel do exportador de testes de velocidade.</p>
         </li>
       </ul>
     </section>
@@ -252,12 +260,12 @@
       <ul>
         <li>
           <div class="card-heading"><h3>Bufunfa</h3><span class="status" data-service="bufunfa">Verificando</span></div>
-          <p>Aplicativo de finanças pessoais. Use para registrar e consultar movimentações e acompanhar suas contas em um só lugar.</p>
-          <div class="card-footer">
-            <p class="address"><span>HTTPS local</span> <a href="https://bufunfa.home.joaogabriel.org/">https://bufunfa.home.joaogabriel.org/</a></p>
-            <p class="address"><span>Privado</span> <a href="https://bufunfa.local/">https://bufunfa.local/</a></p>
-            <p class="address"><span>Público</span> <a href="https://bufunfa.joaogabriel.org/">https://bufunfa.joaogabriel.org/</a></p>
+          <div class="card-links">
+            <p class="address"><a href="https://bufunfa.home.joaogabriel.org/"><span class="address-label">HTTPS local</span> <span class="address-url">https://bufunfa.home.joaogabriel.org/</span></a></p>
+            <p class="address"><a href="https://bufunfa.local/"><span class="address-label">Privado</span> <span class="address-url">https://bufunfa.local/</span></a></p>
+            <p class="address"><a href="https://bufunfa.joaogabriel.org/"><span class="address-label">Público</span> <span class="address-url">https://bufunfa.joaogabriel.org/</span></a></p>
           </div>
+          <p>Aplicativo de finanças pessoais. Use para registrar e consultar movimentações e acompanhar suas contas em um só lugar.</p>
         </li>
       </ul>
     </section>
@@ -268,75 +276,67 @@
       <ul>
         <li>
           <div class="card-heading"><h3>Jellyfin</h3><span class="status" data-service="jellyfin">Verificando</span></div>
-          <p>Servidor de streaming da sua biblioteca. Mostra os filmes e séries que já estão no MiniPC, com capas, sinopses e progresso de reprodução. É onde você dá o play.</p>
-          <div class="card-footer">
-            <p class="address"><span>HTTPS local</span> <a href="https://jellyfin.home.joaogabriel.org/">https://jellyfin.home.joaogabriel.org/</a></p>
-            <p class="address"><span>Privado</span> <a href="https://jellyfin.local/">https://jellyfin.local/</a></p>
-            <p class="address"><span>TV (HTTP)</span> <a href="http://192.168.31.147:8096/">http://192.168.31.147:8096/</a></p>
-            <p class="address"><span>Público</span> <a href="https://jellyfin.joaogabriel.org/">https://jellyfin.joaogabriel.org/</a></p>
+          <div class="card-links">
+            <p class="address"><a href="https://jellyfin.home.joaogabriel.org/"><span class="address-label">HTTPS local</span> <span class="address-url">https://jellyfin.home.joaogabriel.org/</span></a></p>
+            <p class="address"><a href="https://jellyfin.local/"><span class="address-label">Privado</span> <span class="address-url">https://jellyfin.local/</span></a></p>
+            <p class="address"><a href="http://192.168.31.147:8096/"><span class="address-label">TV (HTTP)</span> <span class="address-url">http://192.168.31.147:8096/</span></a></p>
+            <p class="address"><a href="https://jellyfin.joaogabriel.org/"><span class="address-label">Público</span> <span class="address-url">https://jellyfin.joaogabriel.org/</span></a></p>
           </div>
+          <p>Servidor de streaming da sua biblioteca. Mostra os filmes e séries que já estão no MiniPC, com capas, sinopses e progresso de reprodução. É onde você dá o play.</p>
         </li>
         <li>
           <div class="card-heading"><h3>Seerr</h3><span class="status" data-service="seerr">Verificando</span></div>
-          <p>Catálogo para descobrir e pedir filmes e séries. Indica o que já está no Jellyfin e encaminha os pedidos de filmes ao Radarr e os de séries ao Sonarr.</p>
-          <div class="card-footer">
-            <p class="address"><span>HTTPS local</span> <a href="https://seerr.home.joaogabriel.org/">https://seerr.home.joaogabriel.org/</a></p>
-            <p class="address"><span>Privado</span> <a href="https://seerr.local/">https://seerr.local/</a></p>
-            <p class="address"><span>Público</span> <a href="https://seerr.joaogabriel.org/">https://seerr.joaogabriel.org/</a></p>
+          <div class="card-links">
+            <p class="address"><a href="https://seerr.home.joaogabriel.org/"><span class="address-label">HTTPS local</span> <span class="address-url">https://seerr.home.joaogabriel.org/</span></a></p>
+            <p class="address"><a href="https://seerr.local/"><span class="address-label">Privado</span> <span class="address-url">https://seerr.local/</span></a></p>
+            <p class="address"><a href="https://seerr.joaogabriel.org/"><span class="address-label">Público</span> <span class="address-url">https://seerr.joaogabriel.org/</span></a></p>
           </div>
+          <p>Catálogo para descobrir e pedir filmes e séries. Indica o que já está no Jellyfin e encaminha os pedidos de filmes ao Radarr e os de séries ao Sonarr.</p>
         </li>
         <li>
           <div class="card-heading"><h3>Sonarr</h3><span class="status" data-service="sonarr">Verificando</span></div>
-          <p>Cuida das séries. Acompanha temporadas e episódios, pede o download dos que faltam e organiza os arquivos na pasta de séries para o Jellyfin ler.</p>
-          <div class="card-footer">
-            <p class="address"><span>HTTPS local</span> <a href="https://sonarr.home.joaogabriel.org/login">https://sonarr.home.joaogabriel.org/login</a></p>
-            <p class="address"><span>Privado</span> <a href="https://sonarr.local/login">https://sonarr.local/login</a></p>
-            <p class="address"><span>Público</span> <a href="https://sonarr.joaogabriel.org/login">https://sonarr.joaogabriel.org/login</a>
-              <span class="access">Acesso protegido</span>
-            </p>
+          <div class="card-links">
+            <p class="address"><a href="https://sonarr.home.joaogabriel.org/login"><span class="address-label">HTTPS local</span> <span class="address-url">https://sonarr.home.joaogabriel.org/login</span></a></p>
+            <p class="address"><a href="https://sonarr.local/login"><span class="address-label">Privado</span> <span class="address-url">https://sonarr.local/login</span></a></p>
+            <p class="address"><a href="https://sonarr.joaogabriel.org/login"><span class="address-label">Público</span> <span class="address-url">https://sonarr.joaogabriel.org/login</span> <span class="access">Acesso protegido</span></a></p>
           </div>
+          <p>Cuida das séries. Acompanha temporadas e episódios, pede o download dos que faltam e organiza os arquivos na pasta de séries para o Jellyfin ler.</p>
         </li>
         <li>
           <div class="card-heading"><h3>Radarr</h3><span class="status" data-service="radarr">Verificando</span></div>
-          <p>Cuida dos filmes. Procura versões que atendem à sua preferência de qualidade, envia o download e importa o arquivo pronto para a pasta de filmes.</p>
-          <div class="card-footer">
-            <p class="address"><span>HTTPS local</span> <a href="https://radarr.home.joaogabriel.org/login">https://radarr.home.joaogabriel.org/login</a></p>
-            <p class="address"><span>Privado</span> <a href="https://radarr.local/login">https://radarr.local/login</a></p>
-            <p class="address"><span>Público</span> <a href="https://radarr.joaogabriel.org/login">https://radarr.joaogabriel.org/login</a>
-              <span class="access">Acesso protegido</span>
-            </p>
+          <div class="card-links">
+            <p class="address"><a href="https://radarr.home.joaogabriel.org/login"><span class="address-label">HTTPS local</span> <span class="address-url">https://radarr.home.joaogabriel.org/login</span></a></p>
+            <p class="address"><a href="https://radarr.local/login"><span class="address-label">Privado</span> <span class="address-url">https://radarr.local/login</span></a></p>
+            <p class="address"><a href="https://radarr.joaogabriel.org/login"><span class="address-label">Público</span> <span class="address-url">https://radarr.joaogabriel.org/login</span> <span class="access">Acesso protegido</span></a></p>
           </div>
+          <p>Cuida dos filmes. Procura versões que atendem à sua preferência de qualidade, envia o download e importa o arquivo pronto para a pasta de filmes.</p>
         </li>
         <li>
           <div class="card-heading"><h3>Prowlarr</h3><span class="status" data-service="prowlarr">Verificando</span></div>
-          <p>Centraliza os indexadores, que são as fontes pesquisadas por Sonarr e Radarr. Você configura essas fontes uma vez no Prowlarr e ele mantém os dois aplicativos sincronizados.</p>
-          <div class="card-footer">
-            <p class="address"><span>HTTPS local</span> <a href="https://prowlarr.home.joaogabriel.org/login">https://prowlarr.home.joaogabriel.org/login</a></p>
-            <p class="address"><span>Privado</span> <a href="https://prowlarr.local/login">https://prowlarr.local/login</a></p>
-            <p class="address"><span>Público</span> <a href="https://prowlarr.joaogabriel.org/login">https://prowlarr.joaogabriel.org/login</a>
-              <span class="access">Acesso protegido</span>
-            </p>
+          <div class="card-links">
+            <p class="address"><a href="https://prowlarr.home.joaogabriel.org/login"><span class="address-label">HTTPS local</span> <span class="address-url">https://prowlarr.home.joaogabriel.org/login</span></a></p>
+            <p class="address"><a href="https://prowlarr.local/login"><span class="address-label">Privado</span> <span class="address-url">https://prowlarr.local/login</span></a></p>
+            <p class="address"><a href="https://prowlarr.joaogabriel.org/login"><span class="address-label">Público</span> <span class="address-url">https://prowlarr.joaogabriel.org/login</span> <span class="access">Acesso protegido</span></a></p>
           </div>
+          <p>Centraliza os indexadores, que são as fontes pesquisadas por Sonarr e Radarr. Você configura essas fontes uma vez no Prowlarr e ele mantém os dois aplicativos sincronizados.</p>
         </li>
         <li>
           <div class="card-heading"><h3>Bazarr</h3><span class="status" data-service="bazarr">Verificando</span></div>
-          <p>Busca legendas em português do Brasil para filmes e séries e salva os arquivos junto aos vídeos da biblioteca.</p>
-          <div class="card-footer">
-            <p class="address"><span>HTTPS local</span> <a href="https://bazarr.home.joaogabriel.org/login">https://bazarr.home.joaogabriel.org/login</a></p>
-            <p class="address"><span>Privado</span> <a href="https://bazarr.local/login">https://bazarr.local/login</a></p>
-            <p class="address"><span>Público</span> <a href="https://bazarr.joaogabriel.org/login">https://bazarr.joaogabriel.org/login</a>
-              <span class="access">Acesso protegido</span>
-            </p>
+          <div class="card-links">
+            <p class="address"><a href="https://bazarr.home.joaogabriel.org/login"><span class="address-label">HTTPS local</span> <span class="address-url">https://bazarr.home.joaogabriel.org/login</span></a></p>
+            <p class="address"><a href="https://bazarr.local/login"><span class="address-label">Privado</span> <span class="address-url">https://bazarr.local/login</span></a></p>
+            <p class="address"><a href="https://bazarr.joaogabriel.org/login"><span class="address-label">Público</span> <span class="address-url">https://bazarr.joaogabriel.org/login</span> <span class="access">Acesso protegido</span></a></p>
           </div>
+          <p>Busca legendas em português do Brasil para filmes e séries e salva os arquivos junto aos vídeos da biblioteca.</p>
         </li>
         <li>
           <div class="card-heading"><h3>qBittorrent</h3><span class="status" data-service="qbittorrent">Verificando</span></div>
-          <p>Cliente que baixa e compartilha arquivos pelo protocolo BitTorrent. Use o painel web para acompanhar a fila, a velocidade e o progresso dos downloads.</p>
-          <div class="card-footer">
-            <p class="address"><span>HTTPS local</span> <a href="https://qbittorrent.home.joaogabriel.org/">https://qbittorrent.home.joaogabriel.org/</a></p>
-            <p class="address"><span>Privado</span> <a href="https://qbittorrent.local/">https://qbittorrent.local/</a></p>
-            <p class="address"><span>Público</span> <a href="https://qbittorrent.joaogabriel.org/">https://qbittorrent.joaogabriel.org/</a></p>
+          <div class="card-links">
+            <p class="address"><a href="https://qbittorrent.home.joaogabriel.org/"><span class="address-label">HTTPS local</span> <span class="address-url">https://qbittorrent.home.joaogabriel.org/</span></a></p>
+            <p class="address"><a href="https://qbittorrent.local/"><span class="address-label">Privado</span> <span class="address-url">https://qbittorrent.local/</span></a></p>
+            <p class="address"><a href="https://qbittorrent.joaogabriel.org/"><span class="address-label">Público</span> <span class="address-url">https://qbittorrent.joaogabriel.org/</span></a></p>
           </div>
+          <p>Cliente que baixa e compartilha arquivos pelo protocolo BitTorrent. Use o painel web para acompanhar a fila, a velocidade e o progresso dos downloads.</p>
         </li>
       </ul>
     </section>
