@@ -85,6 +85,39 @@ Os dois túneis `rede-domestica-cloudflared-1` e `rede-domestica-minipc-tunnel-1
 
 A proteção disponível é o backup validado de 21/12/2026, documentado em [[backup-minipc]], que inclui os bancos de configuração e o dump financeiro restaurado em um container isolado. Alterações posteriores ao snapshot não foram verificadas nele. Esta auditoria não criou backup, não baixou imagens, não alterou arquivos do MiniPC e não recriou ou parou containers. Os riscos são baseados na persistência e nas notas das versões; a compatibilidade integral das novas imagens não foi testada em execução.
 
+## Simulação de novo deploy do Bufunfa e do túnel (22/12/2026)
+
+A investigação posterior confirmou a recuperação das credenciais e testou a preparação do deploy sem alterar os containers de produção.
+
+### Credenciais e Makefile
+
+- O Secret Service do MiniPC tem os três itens `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` e `JWT_SECRET` no serviço `kcenv:/Projects/bunfufa/backend` (grafia antiga incorreta). Esse diretório deixou de existir; o checkout atual é `/Projects/bufunfa/backend`. Todos os valores foram recuperados por `secret-tool lookup` e comparados em memória, individualmente, com o ambiente ativo da API. Os três coincidem. Nenhum valor foi exibido ou gravado em arquivo.
+- O `kcenv run .env` normal no caminho atual não encontra essas entradas, pois o serviço do kcenv depende do diretório absoluto. Antes de um deploy, carregar os valores do serviço antigo no ambiente, ou corrigir o cadastro no chaveiro mediante uma mudança autorizada.
+- O Makefile inclui `.env` com `-include .env` e exporta as variáveis. Uma execução de teste do próprio Makefile com um alvo adicional que somente resolve `docker compose config` comprovou que `make` normal sobrescreve as três credenciais injetadas com as entradas vazias do arquivo. Com `make -e` as variáveis injetadas prevalecem. A configuração efetiva da API ficou idêntica à de produção. O Compose direto com as variáveis injetadas também ficou idêntico.
+- O backend recompila o binário com o alvo `api-bin` e o reinício efetivo é `make restart`. Para um futuro deploy com a configuração atual, garantir a injeção das três credenciais e a precedência do ambiente (`make -e restart`), ou compilar e executar diretamente o Compose com o ambiente validado. Nenhum desses comandos de reinício foi executado.
+
+### Túnel Cloudflare
+
+- O token pode ser recuperado pelo API token global do MiniPC, carregado com `kcenv run "$HOME/.config/kcenv/global.env" -- ...`. Uma consulta GET ao endpoint de token do túnel existente retornou HTTP 200, e o valor coincidiu integralmente com o token ativo do container. Nenhum token foi renovado. [Endpoint oficial](https://developers.cloudflare.com/api/tunnels/token/methods/get/)
+- O túnel remoto `bufunfa` estava saudável e tinha quatro conexões Cloudflare. O ingress de `bufunfa.joaogabriel.org` usa `http://web:80` e a regra final devolve 404. O DNS tem CNAME proxied para o túnel correto. [Configuração remota](https://developers.cloudflare.com/api/tunnels/config/methods/get/)
+- A simulação `docker compose --profile tunnel config --format json` com o token da API produziu o mesmo token e comando do container ativo. O perfil `tunnel` precisa ser ativado ao iniciar o conector. O frontend `make web` só prepara e sobe a infraestrutura web no perfil padrão.
+- O inventário criptografado da release [backup-20261221T200118Z](https://github.com/jgcl/minipc-backup/releases/tag/backup-20261221T200118Z) foi baixado e validado em memória pelo SHA-256, decifrado com a identidade age do MiniPC e consultado sem extrair arquivos. Contém as três credenciais da API, o token do túnel e `POSTGRES_PASSWORD` e `APP_PASSWORD`. Os seis valores são idênticos aos dos containers ativos, cujos IDs também coincidem com o inventário. Há uma segunda origem de recuperação, independente do chaveiro antigo e da consulta Cloudflare. O inventário contém segredos e deve permanecer criptografado.
+
+### Validação da preparação de um deploy
+
+| Verificação | Resultado |
+| --- | --- |
+| Backend e frontend no main remoto | Checkouts limpos, commits `b533707` e `996e66b`, respectivamente, iguais ao main remoto. |
+| Ferramentas no MiniPC | Go 1.27.5, Node 24.23.0 e npm 11.21.3 disponíveis no PATH do Linuxbrew (`/home/linuxbrew/.linuxbrew/bin`). Uma sessão SSH comum não carrega esse diretório automaticamente. |
+| Backend | Compilação Linux amd64 bem-sucedida com `go build -mod=readonly` em diretório temporário criado a partir do HEAD. |
+| Frontend | `npm ci` e `npm run build` (TypeScript, testes e Vite) bem-sucedidos em diretório temporário a partir do HEAD; dist de 3 MB. |
+| PostgreSQL/Flyway | Ambiente do DB igual ao Compose resolvido, credenciais Flyway coerentes e migrações 1 a 32 aplicadas com sucesso; as 32 correspondem aos arquivos SQL do checkout. Não foi aplicada migração. |
+| Rede Docker | Rede externa `bufunfa-proxy` existente, com aliases `api` e `web` usados por Nginx e pelo túnel. |
+| Endpoints | Pela LAN e pelo IP público da Cloudflare, `/` e `/healthz` retornaram 200, `/api/accounts` sem login retornou 401. |
+| Produção após a checagem | API, DB e Nginx saudáveis e conector em execução, com os mesmos IDs. Diretórios temporários removidos. |
+
+**Conclusão:** o novo deploy é viável, desde que a injeção das credenciais e a precedência do ambiente do Makefile sejam preservadas. O caminho antigo do chaveiro e a precedência do Makefile são riscos concretos. A recuperação por duas fontes foi comprovada, mas nenhuma entrada do chaveiro ou especificação Compose foi alterada. A nova versão de Cloudflared ainda não foi executada e não houve teste de recriação ou login Google real.
+
 ## Links
 - Pai: [[MOC-Areas]]
 - Relacionadas: [[midia-minipc]], [[backup-minipc]], [[painel-minipc]], [[financeiro2]]
