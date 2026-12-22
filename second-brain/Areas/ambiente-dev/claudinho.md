@@ -4,7 +4,7 @@ aliases: [claudinho, launcher, menu de atalhos]
 tags: [claudinho, script, terminal, claude-code, agy, opencode, codeburn, cf-tunnel, python, curses]
 status: active
 created: 2026-11-12
-updated: 2026-12-16
+updated: 2026-12-22
 ---
 # claudinho
 
@@ -18,12 +18,12 @@ Script de terminal com tela de três colunas (sessões, pastas e atalhos), naveg
 - A seção de sessões tmux requer `tmux` instalado na máquina local.
 
 ## Tela e navegação
-- Coluna esquerda: **Sessões**. No topo ficam o iniciador e as sessões do tmux local. Abaixo, as 10 últimas de cada ferramenta (Claude Code, `agy`, `opencode` e Codex), juntas e ordenadas por data, com ferramenta, data, pasta e título.
+- Coluna esquerda: **Sessões**. No topo ficam as sessões existentes do tmux local. Abaixo, as 10 últimas de cada ferramenta (Claude Code, `agy`, `opencode` e Codex), juntas e ordenadas por data, com ferramenta, data, pasta e título.
 - Coluna do meio (**Pastas**) mostra as pastas fixas existentes e as pastas de onde o claudinho foi iniciado nos últimos 5 dias.
 - Coluna direita: **Atalhos**. `codeburn`, `kcenv`, `indexador`, `upgrade`, `cf-tunnel`, `opencode remoto`, `caffeinate`, `reload`, `sair`.
 - Os atalhos `codeburn`, `kcenv`, `cf-tunnel` e `caffeinate` aparecem quando seus executáveis estão no PATH.
 - Visual e telas pequenas: logo ASCII laranja (`#fab283`) centralizada no topo com assinatura `by João Laass`, paleta dark do `opencode` (`#fab283` / `#5c9cf5` / `#808080` / `#484848`, com fallback para atributos em terminais sem 256 cores). Abaixo de 20 linhas ou 52 colunas a logo some; se faltar largura, `fit()` descarta colunas da direita para a esquerda e os rodapés encurtam. O corte de texto (`clip`/`cellw` via `unicodedata`) respeita largura visual de 2 colunas (emoji/CJK) para não vazar sobre `│`.
-- Setas cima e baixo navegam dentro da coluna (com wrap-around). Seta direita e esquerda trocam de coluna. `Enter` abre o item. Na coluna **Sessões**, `Espaço` abre a sessão direto nos padrões (`DEFAULTS`), sem passar pelas etapas do wizard (2026-11-18). `Esc` ou `q` fecha o claudinho na tela inicial.
+- Setas cima e baixo navegam dentro da coluna (com wrap-around). Seta direita e esquerda trocam de coluna. `Enter` abre o item. Nas colunas **Pastas** e **Sessões**, `Espaço` abre diretamente com os padrões da ferramenta, usando OpenAI, GPT-6.2-Sol e `xhigh` para pastas e sessões do Codex (2026-12-22). `Esc` ou `q` fecha o claudinho na tela inicial.
 - Depois das telas de escolha e dos programas abertos pelo menu, o claudinho volta ao menu inicial. Ao escolher `terminal` com a função Bash ou zsh carregada, o claudinho encerra e o shell atual entra na pasta escolhida. As listas de sessões são relidas a cada volta. Os `.jsonl` do Claude Code usam cache em memória por `(arquivo, mtime)` (`_CLAUDE_CACHE`) para não reler sessões grandes intocadas.
 - Antes de abrir programas fora do curses (`codeburn`, `kcenv`, `indexador`, `upgrade`, `cf-tunnel`, `opencode remoto`), o claudinho limpa a tela restaurada por `endwin`. As telas de escolha e de status do `caffeinate` usam o próprio curses.
 - Ao sair ele limpa a tela e o scrollback (2026-11-13): depois do `curses.wrapper`, imprime `ESC[H ESC[2J ESC[3J` no tty — a mesma sequência do `clear` do macOS —, pra não deixar o desenho dele no terminal. Vale ao sair por Esc, `q`, Ctrl-C ou pelo atalho `sair`. Sem tty (pipe ou `CLAUDINHO_DRY`) não imprime nada.
@@ -32,6 +32,7 @@ Script de terminal com tela de três colunas (sessões, pastas e atalhos), naveg
 
 ## Pastas
 - As pastas fixas (`FOLDERS`) só aparecem se existirem. A pasta `projects` aponta para `/Projects` quando disponível e para `~/Downloads/projects` nos demais casos. `claude_code` aponta para o checkout do script. `financeiro2`, `bufunfa/backend` e `bufunfa/frontend` são caminhos relativos a `projects`.
+- Espaço numa pasta inicia uma sessão nova do Codex com OpenAI, GPT-6.2-Sol e `xhigh`.
 - Enter numa pasta abre **Abrir em**. A lista sempre oferece `terminal` e mostra apenas as ferramentas instaladas.
   - `terminal` encerra o menu e abre a pasta no shell.
   - `codex` abre uma sessão nova do Codex na pasta com as opções do assistente.
@@ -53,11 +54,12 @@ Script de terminal com tela de três colunas (sessões, pastas e atalhos), naveg
 - `sair`: fecha.
 
 ## Sessões
-- **tmux local** (2026-12-04). `tmux · Iniciar ferramenta` cria uma sessão no diretório de onde o Claudinho foi aberto (`START`), com OpenCode, Claude, Codex ou Terminal (o shell de `$SHELL`). A lista mostra o título do painel ativo (`pane_title`), que o Codex usa para exibir o título da conversa. Se o painel estiver sem título ou mostrar só o hostname, a lista usa o nome da sessão tmux. Ao selecionar uma sessão, o Claudinho troca o cliente para ela se já estiver dentro do tmux e se conecta a ela se estiver fora.
+- **tmux local** (2026-12-04). A lista mostra apenas as sessões existentes desde 2026-12-22, com o título do painel ativo (`pane_title`), que o Codex usa para exibir o título da conversa. Se o painel estiver sem título ou mostrar só o hostname, a lista usa o nome da sessão tmux. Ao selecionar uma sessão, o Claudinho troca o cliente para ela se já estiver dentro do tmux e se conecta a ela se estiver fora.
   - **Encerrar uma sessão pelo menu do tmux.** Pressione `Ctrl+b`, depois `s`. Selecione a sessão com as setas, pressione `x` e confirme com `y`.
   - **Encerrar uma sessão pelo terminal.** Liste as sessões com `tmux ls`. Use `tmux kill-session -t '=NOME_DA_SESSAO'` com o nome exato que apareceu na lista do tmux.
   - **Encerrar todas as sessões.** `tmux kill-server` encerra o servidor, todas as sessões dele e os programas que rodam nelas.
-- **Atalho rápido (`Espaço`)**: na coluna Sessões, `Espaço` abre a sessão selecionada direto com `DEFAULTS` (`Sonnet 5.5` + `xhigh` + `yolo` no `claude`; `Gemini 4 Carbon` + `high` + `yolo` no `agy`; `yolo` no `opencode`), sem abrir o wizard. `Enter` abre o wizard completo.
+- **Atalho rápido (`Espaço`)**. Retoma a sessão selecionada sem abrir o wizard, com OpenAI, GPT-6.2-Sol e `xhigh` no Codex, `Sonnet 5.5` + `xhigh` + `yolo` no `claude`, `Gemini 4 Carbon` + `high` + `yolo` no `agy` e `yolo` no `opencode`. `Enter` abre o wizard completo. Nas sessões tmux, ambas as teclas conectam à sessão existente.
+- **codex**. `Enter` pergunta modelo e modo. `Espaço` retoma com `codex resume <id> --model gpt-6.2-sol -c 'model_provider="openai"' -c 'model_reasoning_effort="xhigh"'`, usando as permissões configuradas no Codex.
 - **claude**: pergunta modelo (`Fable 5.2`, `Opus 5.5`, `Sonnet 5.5`, `Haiku 5.5`), effort (`low`, `medium`, `high`, `xhigh`, `max`) e modo. Pré-selecionados **Sonnet 5.5, xhigh e yolo**. Roda `claude --resume <id> --model <id completo> --effort --permission-mode` na pasta da sessão. Lista lida de `~/.claude/projects/*/*.jsonl` (com cache por `mtime`). Modos: `normal` = `manual`, `yolo` = `bypassPermissions`; `acceptEdits`, `plan` e `auto` usam o nome real.
 - **agy** (2026-11-17): lê `conversation_summaries` em `~/.gemini/antigravity-cli/conversation_summaries.db` (exclui subagents: `parent_conversation_id = '' and nesting_depth = 0 and step_count > 0`). Em `agy_wizard`, escolhe família em `AGY_MODELS` (`Gemini 4 Carbon` padrão, `Gemini 4 Argon`, `Gemini 4 Hydrogen`, `Orchestrator (Carbon)`, `Orchestrator (Argon)`, `Gemini 3.8 Flash`, `Claude Sonnet 4.6`, `Claude Opus 4.6`, `GPT-OSS 120B`), pergunta `Effort` (`high` padrão) apenas quando o modelo tem variantes no `agy models`, e por fim `Modo` (`yolo` padrão = `--dangerously-skip-permissions`; `acceptEdits` = `--mode accept-edits`; `plan` e `auto` = `--mode <modo>`; `normal` sem flag). Retoma com `agy --conversation <id> --model <id>` na pasta extraída de `workspace_uris`.
 - **opencode**: pergunta só o modo (padrão `yolo` = `--auto`), porque o TUI completo (`opencode`) não aceita `--model` nem `--agent`. A lista vem de `session_v2` em `~/.local/share/opencode/opencode.db` e retoma com `opencode -s <id>`.
@@ -66,7 +68,12 @@ Script de terminal com tela de três colunas (sessões, pastas e atalhos), naveg
 `CLAUDINHO_DRY=<arquivo>` grava os comandos no arquivo em vez de executar. A tela precisa de um terminal de verdade, então o teste em pty abre o claudinho e manda as setas em modo aplicação (`\x1bOA`, `\x1bOB`, `\x1bOC`, `\x1bOD`), `\r`, `" "` ou `\x1b`. A lógica de `wizard`, `agy_wizard` e `ask` também pode ser testada com uma tela falsa (`FakeScr`).
 - **Armadilha do pty (2026-11-13):** o teste tem que drenar a saída o tempo todo (thread lendo o fd), senão o buffer do pty enche e o filho fica preso no `write` do ncurses.
 
-Resultado esperado para a primeira sessão do claude, com `Espaço` (ou três `Enter`):
+Resultado esperado para uma sessão do Codex, com `Espaço`:
+```
+cd <pasta da sessão> && codex resume <id> --model gpt-6.2-sol -c 'model_provider="openai"' -c 'model_reasoning_effort="xhigh"'
+```
+
+Para uma sessão do Claude, com `Espaço` (ou três `Enter`):
 ```
 cd <pasta da sessão> && claude --resume <id> --model claude-sonnet-5-5 --effort xhigh --permission-mode bypassPermissions
 ```

@@ -3,7 +3,7 @@
 
 Fonte: scripts/claudinho no repositório claude_code.
 Instalado como symlink: ~/.local/bin/claudinho -> este arquivo.
-Setas: cima/baixo navegam, esquerda/direita trocam de coluna (ou voltam), Enter abre (Espaço abre sessão direto).
+Setas: cima/baixo navegam, esquerda/direita trocam de coluna (ou voltam), Enter abre (Espaço abre pasta ou sessão direto).
 Em tela pequena a logo some, as colunas laterais saem e os rodapés encurtam.
 Teste sem executar nada: CLAUDINHO_DRY=/tmp/log grava os comandos no arquivo.
 """
@@ -26,6 +26,7 @@ AGY_DB = HOME / ".gemini/antigravity-cli/conversation_summaries.db"
 CODEX_DIR = Path(os.environ.get("CODEX_HOME") or HOME / ".codex").expanduser().absolute()
 CODEX_DB = Path(os.environ.get("CODEX_SQLITE_HOME") or CODEX_DIR).expanduser().absolute() / "state_5.sqlite"
 CODEX_DEFAULT_MODEL = "Padrão do Codex"
+CODEX_FAST_MODEL = "gpt-6.2-sol"
 TOOL_LABELS = {"opencode": "open code"}
 # Rótulo (com a versão) -> id completo passado ao --model. Id completo, não alias: o rótulo não mente se o alias mudar.
 MODELS = {"Fable 5.2": "claude-fable-5-2", "Opus 5.5": "claude-opus-5-5",
@@ -68,7 +69,7 @@ LOGO_MIN_H = len(LOGO) + 15   # abaixo disso a logo comeria metade da tela
 LOGO_MIN_W = LOGO_W + 6       # abaixo disso ela sairia cortada
 CREDIT = "by João Laass"   # assinatura discreta embaixo da logo (não é fonte menor: é o texto apagado)
 FOOT = "↑↓ navegar · ←→ coluna · Enter abrir · Espaço direto · Esc/q sair"
-FOOT_MIN = "↑↓ · ←→ · Enter · Esc/q sair"
+FOOT_MIN = "↑↓ · ←→ · Enter · Espaço · Esc/q"
 
 # Paleta do tema dark do TUI do opencode (tokens primary/secondary/accent/textMuted/border).
 PALETTE = {"primary": "#fab283", "secondary": "#5c9cf5", "accent": "#9d7cd8",
@@ -153,7 +154,6 @@ def short(p):
 
 # ---------- sessões ----------
 _CLAUDE_CACHE = {}                           # arquivo -> (mtime, dict | None)
-TMUX_TOOLS = {"OpenCode": "opencode", "Claude": "claude", "Codex": "codex", "Terminal": SHELL}
 
 
 def claude_sessions():
@@ -258,7 +258,7 @@ def load_sessions():
 
 
 def tmux_sessions():
-    entries = [dict(tool="tmux", id=None, title="Iniciar ferramenta")]
+    entries = []
     fields = "#{session_id}\t#{host}\t#{host_short}\t#{session_name}\t#{pane_title}"
     try:
         result = subprocess.run(["tmux", "list-sessions", "-F", fields],
@@ -266,7 +266,6 @@ def tmux_sessions():
     except (OSError, subprocess.TimeoutExpired):
         result = None
     if result is None or result.returncode not in (0, 1):
-        entries[0]["title"] += " (tmux indisponível)"
         return entries
     for line in result.stdout.splitlines():
         parts = line.split("\t", 4)
@@ -568,7 +567,7 @@ def codex_models():
 
 def codex_wizard(scr, base):
     models = [CODEX_DEFAULT_MODEL] + codex_models()
-    default = "gpt-6.2-sol" if "gpt-6.2-sol" in models else CODEX_DEFAULT_MODEL
+    default = CODEX_FAST_MODEL if CODEX_FAST_MODEL in models else CODEX_DEFAULT_MODEL
     return wizard(scr, base, [("Modelo", models, default),
                               ("Modo", ["normal", "yolo"], "yolo",
                                {"yolo": "sem aprovações e sem sandbox"})])
@@ -626,6 +625,11 @@ def codex_cmd(r, session=None):
     return cmd
 
 
+def default_codex_cmd(session=None):
+    return codex_cmd((CODEX_FAST_MODEL, "normal"), session) + [
+        "-c", 'model_provider="openai"', "-c", 'model_reasoning_effort="xhigh"']
+
+
 def default_session_cmd(s):
     if s["tool"] == "claude":
         return claude_cmd((DEFAULTS["model"], DEFAULTS["effort"], DEFAULTS["mode"]), s["id"])
@@ -633,31 +637,13 @@ def default_session_cmd(s):
         spec = AGY_MODELS[DEFAULTS["agy_model"]]
         return agy_cmd((spec[DEFAULTS["agy_effort"]] if isinstance(spec, dict) else spec, DEFAULTS["mode"]), s["id"])
     if s["tool"] == "codex":
-        return codex_cmd((CODEX_DEFAULT_MODEL, "normal"), s["id"])
+        return default_codex_cmd(s["id"])
     return opencode_cmd((DEFAULTS["mode"],), s["id"])
 
 
 def open_tmux(scr, target):
     inside = bool(os.environ.get("TMUX"))
-    if target is None:
-        choice = pick(scr, "Iniciar via tmux", list(TMUX_TOOLS), sub=short(START))
-        if choice is None:
-            return
-        tool = TMUX_TOOLS[choice]
-        executable = shutil.which(tool)
-        if not executable:
-            return outside(scr, lambda: (print(f"comando não encontrado: {tool}"), pause()))
-        stamp = time.strftime("%Y-%m-%d-%H-%M-%S")
-        name = f"{choice.lower()}-{stamp}-{os.urandom(4).hex()}"
-        path = os.environ.get("PATH", os.defpath)
-        cmd = ["tmux", "new-session"]
-        if inside:
-            cmd.append("-d")
-        cmd += ["-s", name, "-c", START, "-e", f"PATH={path}", shlex.join(["exec", executable])]
-        if inside:
-            cmd += [";", "switch-client", "-t", f"={name}"]
-    else:
-        cmd = ["tmux", "switch-client" if inside else "attach-session", "-t", target]
+    cmd = ["tmux", "switch-client" if inside else "attach-session", "-t", target]
 
     def go():
         if run(cmd) not in (0, 127):
@@ -688,10 +674,12 @@ def open_session(scr, s, fast=False):
         outside(scr, lambda: run(cmd, s["dir"]))
 
 
-def open_folder(scr, path):
+def open_folder(scr, path, fast=False):
     """Pergunta como abrir a pasta: terminal, claude code, agy, open code ou codex.
     Devolve a pasta ao escolher terminal, para abrir o shell após encerrar o curses.
     Esc volta um passo: das etapas da ferramenta para esta pergunta, e daqui pro menu inicial."""
+    if fast:
+        return outside(scr, lambda: run(default_codex_cmd(), str(path)))
     base = f"pasta · {short(path)}"
     options = [label for label, cmd in [("codex", "codex"), ("terminal", None),
                                         ("claude code", "claude"), ("agy", "agy"),
@@ -1029,8 +1017,11 @@ def main(scr):
                     pane = nav[j]
             elif k in (curses.KEY_UP, curses.KEY_DOWN):
                 idx[pane] = move(k, idx[pane], sizes[pane])
-            elif k == ord(" ") and pane == 0 and sessions:
-                open_session(scr, sessions[idx[0]], fast=True)
+            elif k == ord(" ") and pane in (0, 1) and sizes[pane]:
+                if pane == 0:
+                    open_session(scr, sessions[idx[0]], fast=True)
+                else:
+                    open_folder(scr, FOLDERS[idx[1]][1], fast=True)
                 break
             elif k in ENTER:
                 if pane == 0:
