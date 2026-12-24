@@ -348,6 +348,22 @@ http://vivo.joaogabriel.org:8080 {
 	import router_proxy vivo 192.168.15.1
 }
 
+goin.joaogabriel.org, goin.home.joaogabriel.org {
+	import lan_only
+	import router_proxy goin 192.168.1.254
+}
+
+goin.local {
+	tls internal
+	import lan_only
+	import router_proxy goin 192.168.1.254
+}
+
+http://goin.joaogabriel.org:8080 {
+	import monitoring_tunnel
+	import router_proxy goin 192.168.1.254
+}
+
 xiaomi.joaogabriel.org, xiaomi.home.joaogabriel.org {
 	import lan_only
 	import router_proxy xiaomi 192.168.31.1

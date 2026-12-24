@@ -9,6 +9,7 @@ from pathlib import Path
 SERVICES = {
     "minipc": "/",
     "vivo": "/login.asp",
+    "goin": "/",
     "xiaomi": "/cgi-bin/luci/web",
     "grafana": "/api/health",
     "adguard": "/login.html",
