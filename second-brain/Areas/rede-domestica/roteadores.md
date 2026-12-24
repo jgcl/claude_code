@@ -4,19 +4,19 @@ aliases: [roteadores, modem da Vivo, modem da Goin, cofres dos roteadores]
 tags: [rede-domestica, roteador, kcenv, dual-wan, dns, adguard, upnp]
 status: active
 created: 2026-12-04
-updated: 2026-12-19
+updated: 2026-12-24
 ---
 # Roteadores da rede doméstica
 
-O Redmi recebe as duas WANs por cabo, uma do roteador da Vivo e outra do roteador da Goin. Os dois roteadores das operadoras mantêm seus próprios Wi-Fi. O mini-PC usa o cabo do Redmi em `enp2s0` como rota principal (métrica `100`) e o perfil `Goin reserva` em `wlp3s0` como reserva IPv4 (métrica `600`). A conexão automática do perfil Wi-Fi `Auto JOAOGABRIEL2` está desativada no mini-PC para evitar que ele volte à rede do Redmi enquanto a Goin reinicia.
+O Redmi recebe as duas WANs por cabo, uma do roteador da Vivo e outra do roteador da Goin. Em 2026-12-24, a Vivo estava desconectada e o mini-PC alcançava o novo roteador da Goin pelo Redmi. O mini-PC usa o cabo do Redmi em `enp2s0` como rota principal (métrica `100`) e o perfil `Goin reserva` em `wlp3s0` como reserva IPv4 (métrica `600`). A conexão automática do perfil Wi-Fi `Auto JOAOGABRIEL2` está desativada no mini-PC para evitar que ele volte à rede do Redmi enquanto a Goin reinicia.
 
 | Entrada no `kcenv` | Equipamento | Firmware | Hardware | Painel local |
 |---|---|---|---|---|
 | `xiaomi` | Xiaomi Redmi AX5400, versão chinesa | MiWiFi estável `1.0.95` | `RB04` | `http://192.168.31.1/` |
 | `vivo` | Askey RTF8115VW | `BR_SG_g14.17_RTF_TEF001_V9.21_V023` | `REV5` | `http://192.168.15.1/` |
-| `goin` | FiberHome HG6245D, GPON | `RP2661` | `WKE2.094.277A01` | `http://192.168.1.1/` |
+| `goin` | Nokia | A confirmar | A confirmar | `http://192.168.1.254/` |
 
-Em 2026-12-04, os três painéis aceitaram login com as credenciais cadastradas pelo `kcenv` no Mac. O Redmi aceitou o login por HTTPS. Na Vivo e na Goin, o teste usou HTTP local.
+O Nokia substituiu o FiberHome HG6245D (firmware `RP2661`, hardware `WKE2.094.277A01`), que usava `http://192.168.1.1/`. Em 2026-12-04, os três painéis da época aceitaram login com as credenciais cadastradas pelo `kcenv` no Mac. O Redmi aceitou o login por HTTPS. Na Vivo e na Goin, o teste usou HTTP local.
 
 ## UPnP
 
@@ -54,13 +54,15 @@ A conexão TCP de fora da rede para 51413 foi validada com sucesso. O encaminham
 |---|---|---|
 | Xiaomi | `192.168.31.147` (AdGuard Home no mini-PC) | `1.1.1.1` (Cloudflare) |
 | Vivo | `192.168.15.1` (resolvedor do modem em modo automático) | |
-| Goin | AdGuard Home via mini-PC | `192.168.1.1` (resolvedor do modem) |
+| Goin | `177.154.160.2` | `177.154.167.2`, `8.8.8.8` e `8.8.4.4` |
 
 Em 2026-12-11, o painel da Vivo mostrou **Servidor DNS Específico** desativado. O Redmi usava `192.168.15.1` como DNS na WAN da Vivo. No Wi-Fi do Redmi, a concessão do Mac trouxe os dois DNS da tabela. Grafana, Bufunfa e AdGuard responderam por HTTPS em `192.168.31.147`.
 
 - [ ] Testar o DNS de reserva `1.1.1.1` na LAN do Redmi. Em `/Projects/adguard` no mini-PC, parar o AdGuard Home com `docker compose stop adguardhome`, verificar a abertura de um domínio externo fora do cache num cliente com a concessão atual e religar com `docker compose start adguardhome`.
 
-A Goin estava desligada na conferência de 2026-12-11. O DHCP da Goin distribui endereços de `192.168.1.2` a `192.168.1.253`. O perfil `Goin reserva` obtém um IP por DHCP e também usa um endereço fixo fora dessa faixa. O serviço `goin-dns` em `/Projects/adguard/docker-compose.yml` recebe DNS no endereço fixo pela porta `53` por UDP e TCP e encaminha as consultas ao AdGuard Home na rede do Docker. Depois de reiniciar a Goin, a nova concessão do mini-PC trouxe os dois DNS na ordem da tabela. Consultas diretas aos três resolvedores responderam.
+Em 2026-12-24, o Mac recebeu os quatro DNS da tabela pelo DHCP do novo roteador Goin em `192.168.1.254`. O serviço `goin-dns` estava parado no mini-PC.
+
+Na configuração anterior, o DHCP da Goin distribuía endereços de `192.168.1.2` a `192.168.1.253`. O perfil `Goin reserva` obtinha um IP por DHCP e também usava um endereço fixo fora dessa faixa. O serviço `goin-dns` em `/Projects/adguard/docker-compose.yml` recebia DNS no endereço fixo pela porta `53` por UDP e TCP e encaminhava as consultas ao AdGuard Home na rede do Docker. Depois de reiniciar a Goin, a nova concessão do mini-PC trouxe os dois DNS na ordem da tabela. Consultas diretas aos três resolvedores responderam.
 
 ## HTTPS local no mini-PC
 
@@ -70,22 +72,25 @@ Em 2026-12-06, o teste com cada túnel parado confirmou que os três serviços r
 
 ### Domínios `*.home.joaogabriel.org`
 
-Na LAN do Xiaomi (`192.168.31.0/24`), o AdGuard resolve `*.home.joaogabriel.org` para `192.168.31.147`. O Caddy serve HTTPS com um certificado wildcard do Let's Encrypt e usa a Cloudflare para publicar o TXT temporário do desafio DNS-01. O Caddy aceita acesso a esses serviços apenas pela LAN do Xiaomi. Os 20 endereços estão listados em **HTTPS local** no [painel do MiniPC](https://minipc.home.joaogabriel.org/).
+Na LAN do Xiaomi (`192.168.31.0/24`), o AdGuard resolve `*.home.joaogabriel.org` para `192.168.31.147`. O Caddy serve HTTPS com um certificado wildcard do Let's Encrypt e usa a Cloudflare para publicar o TXT temporário do desafio DNS-01. O Caddy aceita acesso a esses serviços apenas pela LAN do Xiaomi. Os 21 endereços estão listados em **HTTPS local** no [painel do MiniPC](https://minipc.home.joaogabriel.org/).
 
 Na zona pública da Cloudflare, o registro `A` para `*.home.joaogabriel.org` tem valor `192.168.31.147` e modo **DNS only** (nuvem cinza). O IP privado é visível no DNS público. O acesso HTTPS ao MiniPC continua pela LAN do Xiaomi.
 
 ### Acesso web aos roteadores
 
-Em 2026-12-19, os painéis da Vivo e do Xiaomi ganharam três endereços HTTPS cada.
+Em 2026-12-19, os painéis da Vivo e do Xiaomi ganharam três endereços HTTPS cada. Em 2026-12-24, a Goin passou a usar o mesmo esquema.
 
 | Roteador | Público (Cloudflare Access) | HTTPS local | Privado (CA interna do Caddy) |
 |---|---|---|---|
 | Vivo | [vivo.joaogabriel.org](https://vivo.joaogabriel.org/) | [vivo.home.joaogabriel.org](https://vivo.home.joaogabriel.org/) | [vivo.local](https://vivo.local/) |
+| Goin | [goin.joaogabriel.org](https://goin.joaogabriel.org/) | [goin.home.joaogabriel.org](https://goin.home.joaogabriel.org/) | [goin.local](https://goin.local/) |
 | Xiaomi | [xiaomi.joaogabriel.org](https://xiaomi.joaogabriel.org/) | [xiaomi.home.joaogabriel.org](https://xiaomi.home.joaogabriel.org/) | [xiaomi.local](https://xiaomi.local/) |
 
-O Caddy encaminha para `192.168.15.1:80` e `192.168.31.1:80`, respectivamente. Para os domínios públicos, o túnel `minipc` exige o JWT da aplicação **Roteadores domésticos**, com política de acesso restrita a `gabriel@joaogabriel.org`. Na LAN do Xiaomi, todos os nomes resolvem para o Caddy em `192.168.31.147`; os nomes .local também são anunciados por mDNS e usam a CA interna instalada no dispositivo. O login no roteador usa as credenciais do próprio equipamento.
+O Caddy encaminha para `192.168.15.1:80` (Vivo), `192.168.1.254:80` (Goin) e `192.168.31.1:80` (Xiaomi). Para os domínios públicos, o túnel `minipc` exige o JWT da aplicação **Roteadores domésticos**, com política de acesso restrita a `gabriel@joaogabriel.org`. Na LAN do Xiaomi, todos os nomes resolvem para o Caddy em `192.168.31.147`; os nomes .local também são anunciados por mDNS e usam a CA interna instalada no dispositivo. O login no roteador usa as credenciais do próprio equipamento.
 
-Foram validados os seis endereços na LAN, os dois caminhos externos autenticados pelo Access e o login nos dois roteadores pelo navegador nos endereços `.home.joaogabriel.org`. A CA `Caddy Local Authority - 2026 ECC Root` foi instalada no chaveiro de login do Mac com confiança SSL, após comparar o certificado obtido via SSH com o entregue pelo Caddy. O Chrome confirmou HTTP 200 nos dois nomes .local sem alerta de certificado. Os cartões e os indicadores de disponibilidade estão no painel [minipc.joaogabriel.org](https://minipc.joaogabriel.org/). Em telas estreitas, o botão **Mostrar descrições** expande ou recolhe as descrições dos cartões.
+Em 2026-12-24, o Chrome abriu a tela de login da Goin nos dois endereços locais e no domínio público após autenticação no Cloudflare Access. O cadastro da Goin no Keychain do Mac foi atualizado pelo `kcenv`. Após enviar as credenciais, o navegador voltou à tela de login tanto pelo IP direto quanto pelo domínio `.home.joaogabriel.org`. O cartão **Roteador Goin** indica a disponibilidade da página inicial.
+
+Em 2026-12-19, foram validados os seis endereços da Vivo e do Xiaomi na LAN, os dois caminhos externos autenticados pelo Access e o login nos dois roteadores pelo navegador nos endereços `.home.joaogabriel.org`. A CA `Caddy Local Authority - 2026 ECC Root` foi instalada no chaveiro de login do Mac com confiança SSL, após comparar o certificado obtido via SSH com o entregue pelo Caddy. O Chrome confirmou HTTP 200 nos dois nomes .local sem alerta de certificado. Os cartões e os indicadores de disponibilidade estão no painel [minipc.joaogabriel.org](https://minipc.joaogabriel.org/). Em telas estreitas, o botão **Mostrar descrições** expande ou recolhe as descrições dos cartões.
 
 ### DNS do Chrome
 
