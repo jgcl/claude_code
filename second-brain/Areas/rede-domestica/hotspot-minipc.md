@@ -4,9 +4,19 @@ aliases: [hotspot minipc, MiniPC-5G-Test, Wi-Fi do mini-PC]
 tags: [rede-domestica, minipc, wifi, hotspot, dhcp]
 status: active
 created: 2026-12-13
-updated: 2026-12-15
+updated: 2026-12-27
 ---
-# Hotspot Wi-Fi no mini-PC
+# Wi-Fi no mini-PC
+
+## Modo cliente desde 2026-12-27
+
+Desativei o hotspot e seu início automático com `sudo systemctl disable --now minipc-wifi-test.service`. O DHCP e o NAT do hotspot pararam. A interface virtual `wlap0` ainda estava inativa com o IP `10.42.0.1/24`. Removi essa interface com `sudo iw dev wlap0 del`.
+
+O NetworkManager voltou a gerenciar `wlp3s0`. A varredura encontrou `JOAOGABRIEL2`, `JOAO GABRIEL` e `GO IN 5G`. A Ethernet manteve a rota padrão pelo IP local `192.168.31.147`. O painel público confirmou o hotspot desativado.
+
+Para escolher uma rede, abra o menu de redes do Linux Mint ou execute `nmcli device wifi list ifname wlp3s0`. Para conectar ao perfil salvo de `JOAOGABRIEL2`, use `nmcli connection up "Auto JOAOGABRIEL2" ifname wlp3s0`. Verifique o enlace com `iw dev wlp3s0 link`.
+
+## Configuração do hotspot quando ativado
 
 A rede `MiniPC-5G-Test` usa `hostapd` e a Intel AX210 na interface virtual `wlap0`, com WPA3-Personal exclusivo e Wi-Fi 6 (802.11ax). O perfil principal usa 5 GHz no canal 149 a 80 MHz. Se o driver bloquear esse bloco após a varredura, o hotspot usa 2,4 GHz no canal 6 a 20 MHz. A interface original `wlp3s0` fica administrativamente ativa em modo cliente para a varredura regulatória. O SSID e a senha foram mantidos na migração para WPA3. O gateway é `10.42.0.1/24` e a internet sai pela Ethernet `enp2s0`. O DHCP entrega endereços de `10.42.0.20` a `10.42.0.120` e anuncia `1.1.1.1` e `1.0.0.1` como DNS. O systemd inicia o AP e o DHCP no boot, mesmo sem Ethernet. Para acesso direto, conecte-se ao hotspot e use `ssh gabriel@10.42.0.1`. O NAT pela Ethernet é opcional para o acesso local.
 
