@@ -36,6 +36,11 @@ O servidor SuperNet-ES (`9417`) usa o IPv4 `131.255.144.3` de `test4.supernetes.
 
 Para conferir as medições no MiniPC, execute `docker compose logs --tail 4 prometheus-speedtest-exporter` em `/Projects/grafana`. [Configuração do Speedtest no Grafana](https://github.com/jgcl/grafana/blob/e5d1f43e8e7b243c867a07cf3066aa13bded3858/README.md#speedtest-por-interface)
 
+### Próxima etapa com a Vivo
+
+- [ ] Quando a internet da Vivo estiver ativa, adicionar uma terceira série chamada **Vivo** aos quatro gráficos de **Internet Speed**, ao lado de **Goin · Cabo** e **Xiaomi · Wi-Fi**. O eixo X representa o horário dos testes.
+- [ ] Confirmar qual rota sai pela Vivo antes de identificar as medições. Se o Redmi gerenciar os dois links, a interface `wlp3s0` sozinha identifica o Wi-Fi do Xiaomi. Verificar qual WAN o Redmi usou durante o teste.
+
 ### Configuração anterior em 2026-12-27
 
 O Redmi ofereceu `192.168.31.147` à Ethernet e `192.168.31.153` ao Wi-Fi. A primeira reconexão pelo cabo detectou o próprio Wi-Fi usando `.147` e recebeu `.148`. Configurei `Wired connection 1` com o IP reservado `192.168.31.147/24`, gateway `192.168.31.1` e `ipv4.dad-timeout=0` para esse perfil. O Wi-Fi usa DHCP. Os dois perfis usam o AdGuard como DNS, com `.147` no cabo e `.147` e `.153` no Wi-Fi.
