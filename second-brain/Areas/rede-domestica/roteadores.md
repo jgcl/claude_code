@@ -4,7 +4,7 @@ aliases: [roteadores, modem da Vivo, modem da Goin, cofres dos roteadores]
 tags: [rede-domestica, roteador, kcenv, dual-wan, dns, adguard, upnp]
 status: active
 created: 2026-12-04
-updated: 2026-12-27
+updated: 2026-12-28
 ---
 # Roteadores da rede doméstica
 
@@ -63,6 +63,12 @@ A conexão TCP de fora da rede para 51413 foi validada com sucesso. O encaminham
 | Xiaomi | `192.168.31.147` (AdGuard Home no mini-PC) | `1.1.1.1` (Cloudflare) |
 | Vivo | `192.168.15.1` (resolvedor do modem em modo automático) | |
 | Goin | `177.154.160.2` | `177.154.167.2`, `8.8.8.8` e `8.8.4.4` |
+
+Em 2026-12-27, a concessão DHCP do Wi-Fi do MiniPC confirmou que o Redmi anuncia `192.168.31.147` e `1.1.1.1` como servidores DNS. Em uma consulta direta ao Redmi (`192.168.31.1`), o nome `minipc.local.joaogabriel.org` retornou dois registros A, `192.168.31.147` e `192.168.31.153`. A consulta ao `1.1.1.1` retornou `NXDOMAIN`.
+
+A opção 6 do DHCP permite anunciar três servidores DNS. O [guia da Xiaomi](https://cdn.cnbj1.fds.api.mi-img.com/ics-resources/articles/60516fba5078534fd7632cbe.html) não confirma se o painel do Redmi AX5400 com firmware `1.0.95` aceita um terceiro endereço. [RFC 2132, seção 3.8](https://www.rfc-editor.org/rfc/rfc2132#section-3.8)
+
+**Recomendação pendente:** após confirmar a reserva de `192.168.31.153` para o Wi-Fi do MiniPC, anunciar os dois IPs do AdGuard no DHCP e manter `1.1.1.1` entre os servidores upstream do AdGuard. Mesmo em terceiro lugar, o DNS público pode receber consultas de clientes e falhar para `*.local.joaogabriel.org`. Os dois IPs dependem da mesma instância do AdGuard. O DHCP do Redmi continua com os valores da tabela.
 
 Em 2026-12-11, o painel da Vivo mostrou **Servidor DNS Específico** desativado. O Redmi usava `192.168.15.1` como DNS na WAN da Vivo. No Wi-Fi do Redmi, a concessão do Mac trouxe os dois DNS da tabela. Grafana, Bufunfa e AdGuard responderam por HTTPS em `192.168.31.147`.
 
