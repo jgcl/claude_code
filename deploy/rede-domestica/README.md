@@ -2,11 +2,24 @@
 
 O Caddy serve HTTPS em `192.168.31.147:443` e `192.168.31.153:443` para a LAN do Xiaomi. Ele alcança Grafana, Bufunfa, AdGuard e os serviços de mídia pelas redes Docker correspondentes, que precisam existir antes de subir o Caddy. As redes externas de mídia são `media-automation`, usada nas integrações, e `jellyfin-proxy`, usada pelo Caddy para o Jellyfin. Crie as duas com `docker network create <rede>` se ainda não existirem. Os serviços de mídia compartilham [um Compose e um túnel](https://github.com/jgcl/media) em `/Projects/media` no MiniPC. A biblioteca e os downloads ficam em `/Projects/media/data`. O painel do AdGuard também está disponível diretamente na porta `80`. A rede Goin usa a resolução pública pelo proxy DNS de `192.168.1.254`.
 
-## Cabo e Wi-Fi do Redmi
+## Cabo no Goin e Wi-Fi no Xiaomi
 
-O cabo usa o IP reservado `192.168.31.147/24` com gateway `192.168.31.1` e métrica 100. O perfil `Auto JOAOGABRIEL2` usa DHCP e recebeu `192.168.31.153` com métrica 600. Os dois perfis usam o AdGuard. O Redmi distribui `.147` e `1.1.1.1` aos clientes. Use o AdGuard para resolver os nomes internos.
+O perfil `Wired connection 1` usa DHCP no Goin pela interface `enp2s0`. A métrica 100 dá prioridade ao cabo para o tráfego de internet. O perfil `Auto JOAOGABRIEL2` usa DHCP no Xiaomi pela interface `wlp3s0`, com métrica 600. Quando o cabo sai, o Wi-Fi assume a rota padrão.
 
-Quando o cabo sai, o NetworkManager adiciona `.147/32` ao Wi-Fi do Redmi e anuncia o endereço por ARP. A rota padrão do Wi-Fi mantém o IP do DHCP como origem. Quando o cabo volta, a regra remove o endereço adicional. A Ethernet usa o IP reservado de forma estática e dispensa a detecção de duplicidade nesse perfil. O teste com DHCP detectou a própria interface Wi-Fi como dona de `.147` e recebeu `.148`.
+O Xiaomi distribui `192.168.31.147` e `1.1.1.1` aos clientes. O script do NetworkManager mantém `192.168.31.147/32` no Wi-Fi enquanto o MiniPC estiver no Xiaomi e anuncia o endereço por ARP. O Wi-Fi usa o IP do DHCP (`192.168.31.153`) como origem. Os dois perfis usam o AdGuard para resolver os nomes internos.
+
+Com o cabo desconectado, configure o perfil da Ethernet e depois conecte o cabo a uma porta LAN do Goin.
+
+```sh
+sudo nmcli connection modify "Wired connection 1" \
+  ipv4.method auto ipv4.addresses "" ipv4.gateway "" ipv4.dad-timeout -1 \
+  ipv4.route-metric 100 ipv4.dns 192.168.31.147 ipv4.ignore-auto-dns yes \
+  ipv6.route-metric 100 ipv6.ignore-auto-dns yes
+ip -4 route get 1.1.1.1
+ip -4 address show dev wlp3s0
+```
+
+Com o cabo ativo, a rota para a internet deve usar `enp2s0` pelo gateway `192.168.1.254`. O endereço `192.168.31.147` deve aparecer em `wlp3s0`.
 
 Para instalar no MiniPC, use o diretório deste Compose. A opção `ip_nonlocal_bind` permite que o Docker publique as portas nos dois IPs mesmo se uma interface estiver desconectada durante o boot. Ela vale para todo o host. O script requer o BusyBox do Linux Mint.
 
@@ -68,7 +81,7 @@ curl -fsS https://grafana.home.joaogabriel.org/api/health
 
 Na LAN do Xiaomi, abra [minipc.local](https://minipc.local/) para ver os serviços e seus endereços. O Caddy só aceita essas rotas de clientes na sub-rede `192.168.31.0/24` e emite os certificados pela CA interna. Na primeira visita, baixe o certificado raiz em [minipc.joaogabriel.org](https://minipc.joaogabriel.org/caddy-local-ca.crt) pela LAN, instale-o como certificado confiável no dispositivo e abra o endereço `https://` do serviço. A CA fica no volume persistente `caddy_data`.
 
-O AdGuard responde aos nomes `.local` pelas regras personalizadas. O serviço `minipc-local-mdns` lê as mesmas regras versionadas e publica os nomes pelo Avahi na interface cabeada `enp2s0`. Instale a unidade no MiniPC a partir do diretório deste Compose.
+O AdGuard responde aos nomes `.local` pelas regras personalizadas. O serviço `minipc-local-mdns` lê as mesmas regras versionadas e publica os nomes pelo Avahi na interface Wi-Fi `wlp3s0`. Instale a unidade no MiniPC a partir do diretório deste Compose.
 
 ```sh
 sudo install -o root -g root -m 0644 minipc/minipc-local-mdns.service /etc/systemd/system/

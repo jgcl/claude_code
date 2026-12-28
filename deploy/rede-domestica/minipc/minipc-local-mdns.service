@@ -6,7 +6,7 @@ PartOf=avahi-daemon.service
 
 [Service]
 User=gabriel
-ExecStart=/usr/bin/python3 -B /Projects/claude_code/deploy/rede-domestica/minipc/publish-mdns.py enp2s0
+ExecStart=/usr/bin/python3 -B /Projects/claude_code/deploy/rede-domestica/minipc/publish-mdns.py wlp3s0
 Restart=on-failure
 RestartSec=3s
 
