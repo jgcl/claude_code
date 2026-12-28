@@ -27,7 +27,7 @@ O painel [Internet Speed](https://grafana.joaogabriel.org/d/MBmaYd9Wk) mostra do
 
 O contêiner `prometheus-speedtest-exporter` em `/Projects/grafana` usa a rede do host e passa `--interface` ao Speedtest. O coletor valida a interface informada pelo programa e grava o resultado no volume `speedtest_metrics`. O Node Exporter lê os arquivos a cada 30 segundos. O alerta `SpeedtestScrapeMissing` acompanha a falta de medições bem-sucedidas por 125 minutos em cada interface.
 
-O servidor SuperNet-ES (`9417`) usa o IPv4 `131.255.144.3` de `test4.supernetes.com.br` no Compose. A rota IPv6 existe só pelo cabo. A rotação anterior falhou em 8 dos últimos 12 testes. A série **Histórico** preserva as medições anteriores sem identificação de interface.
+O servidor SuperNet-ES (`9417`) usa o IPv4 `131.255.144.3` de `test4.supernetes.com.br` no Compose. A rota IPv6 existe só pelo cabo. A rotação anterior falhou em 8 dos últimos 12 testes. A série **Histórico** preserva as medições anteriores sem identificação de interface. Os quatro gráficos conectam os pontos de cada série com linhas contínuas, inclusive nos intervalos sem coleta. [Configuração dos gráficos](https://github.com/jgcl/grafana/commit/bed4c0679afc8fa3a68ac913a71c12b424fe8c88)
 
 | Validação em 2026-12-28 | Download | Upload | Latência | Jitter |
 |---|---:|---:|---:|---:|
