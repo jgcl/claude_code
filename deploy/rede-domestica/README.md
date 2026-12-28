@@ -1,6 +1,25 @@
 # Acesso local aos serviços
 
-O Caddy serve HTTPS em `192.168.31.147:443` para a LAN do Xiaomi. Ele alcança Grafana, Bufunfa, AdGuard e os serviços de mídia pelas redes Docker correspondentes, que precisam existir antes de subir o Caddy. As redes externas de mídia são `media-automation`, usada nas integrações, e `jellyfin-proxy`, usada pelo Caddy para o Jellyfin. Crie as duas com `docker network create <rede>` se ainda não existirem. Os serviços de mídia compartilham [um Compose e um túnel](https://github.com/jgcl/media) em `/Projects/media` no MiniPC. A biblioteca e os downloads ficam em `/Projects/media/data`. O painel do AdGuard também está disponível diretamente na porta `80`. A rede Goin usa a resolução pública pelo proxy DNS de `192.168.1.254`.
+O Caddy serve HTTPS em `192.168.31.147:443` e `192.168.31.153:443` para a LAN do Xiaomi. Ele alcança Grafana, Bufunfa, AdGuard e os serviços de mídia pelas redes Docker correspondentes, que precisam existir antes de subir o Caddy. As redes externas de mídia são `media-automation`, usada nas integrações, e `jellyfin-proxy`, usada pelo Caddy para o Jellyfin. Crie as duas com `docker network create <rede>` se ainda não existirem. Os serviços de mídia compartilham [um Compose e um túnel](https://github.com/jgcl/media) em `/Projects/media` no MiniPC. A biblioteca e os downloads ficam em `/Projects/media/data`. O painel do AdGuard também está disponível diretamente na porta `80`. A rede Goin usa a resolução pública pelo proxy DNS de `192.168.1.254`.
+
+## Cabo e Wi-Fi do Redmi
+
+O cabo usa o IP reservado `192.168.31.147/24` com gateway `192.168.31.1` e métrica 100. O perfil `Auto JOAOGABRIEL2` usa DHCP e recebeu `192.168.31.153` com métrica 600. Os dois perfis usam o AdGuard. O Redmi distribui `.147` e `1.1.1.1` aos clientes. Use o AdGuard para resolver os nomes internos.
+
+Quando o cabo sai, o NetworkManager adiciona `.147/32` ao Wi-Fi do Redmi e anuncia o endereço por ARP. A rota padrão do Wi-Fi mantém o IP do DHCP como origem. Quando o cabo volta, a regra remove o endereço adicional. A Ethernet usa o IP reservado de forma estática e dispensa a detecção de duplicidade nesse perfil. O teste com DHCP detectou a própria interface Wi-Fi como dona de `.147` e recebeu `.148`.
+
+Para instalar no MiniPC, use o diretório deste Compose. A opção `ip_nonlocal_bind` permite que o Docker publique as portas nos dois IPs mesmo se uma interface estiver desconectada durante o boot. Ela vale para todo o host. O script requer o BusyBox do Linux Mint.
+
+```sh
+sudo install -m 0644 minipc/90-minipc-lan.conf /etc/sysctl.d/90-minipc-lan.conf
+sudo sysctl -p /etc/sysctl.d/90-minipc-lan.conf
+sudo install -m 0755 minipc/90-minipc-lan /etc/NetworkManager/dispatcher.d/90-minipc-lan
+sudo /etc/NetworkManager/dispatcher.d/90-minipc-lan wlp3s0 up
+```
+
+No `/Projects/adguard/.env`, defina `ADGUARD_BIND_IP=192.168.31.147` e `ADGUARD_WIFI_IP=192.168.31.153`. Confira a concessão do Wi-Fi ao trocar o roteador. Se o DHCP mudar o IP, ajuste o segundo endereço no AdGuard, no Compose do Caddy, no Caddyfile e nas regras DNS.
+
+## Certificados e implantação
 
 No mini-PC, salve um token com `Zone:DNS:Edit` e `Zone:Zone:Read`, restrito a `joaogabriel.org`, em `~/.config/caddy/rede-domestica/cloudflare-token` com permissão `0600`. O volume `caddy_data` guarda os certificados e as chaves entre recriações do contêiner. Mantenha esse volume para o acesso durante quedas de internet.
 
@@ -25,9 +44,19 @@ No AdGuard Home, acrescente o conteúdo de [adguard-rewrites.txt](adguard-rewrit
 
 ## HTTPS local com certificado público
 
+Na LAN do Xiaomi, o AdGuard devolve dois registros A para `*.local.joaogabriel.org`. O Caddy atende os mesmos serviços de `*.home.joaogabriel.org` com outro certificado wildcard do Let's Encrypt. Para testar os dois endereços com o Wi-Fi ativo, execute
+
+```sh
+for ip in 192.168.31.147 192.168.31.153; do
+  dig @"$ip" minipc.local.joaogabriel.org A +short
+  dig @"$ip" minipc.local.joaogabriel.org A +short +tcp
+  curl -fsS --resolve "minipc.local.joaogabriel.org:443:$ip" https://minipc.local.joaogabriel.org/api/status
+done
+```
+
 Na LAN do Xiaomi, abra [minipc.home.joaogabriel.org](https://minipc.home.joaogabriel.org/) e use os links **HTTPS local**. A regra `*.home.joaogabriel.org` no AdGuard aponta os nomes para `192.168.31.147` para clientes de `192.168.31.0/24`. Na zona pública `joaogabriel.org` da Cloudflare, o registro `A` de nome `*.home` publica o mesmo IP privado em modo **DNS only**. Isso permite a resolução também pelo DNS seguro do Chrome. O Caddy emite e renova o wildcard do Let's Encrypt por DNS-01, publicando o TXT temporário de validação na Cloudflare. Os serviços usam o certificado no Caddy do MiniPC e as rotas aceitam apenas a LAN do Xiaomi.
 
-Ao adicionar um serviço, configure o endereço `<serviço>.home.joaogabriel.org` no Caddy e atualize o link e a checagem no painel. Os wildcards do AdGuard e da Cloudflare já cobrem esse nome. As duas consultas abaixo devem retornar `192.168.31.147`. A checagem HTTPS deve rodar pela LAN.
+Ao adicionar um serviço, configure os endereços `<serviço>.home.joaogabriel.org` e `<serviço>.local.joaogabriel.org` no Caddy e atualize o link e a checagem no painel. Os wildcards do AdGuard e da Cloudflare já cobrem esse nome. As duas consultas abaixo devem retornar `192.168.31.147`. A checagem HTTPS deve rodar pela LAN.
 
 ```sh
 dig @192.168.31.147 grafana.home.joaogabriel.org A +short
@@ -53,7 +82,7 @@ De um cliente na LAN, confirme os endereços com `dig @192.168.31.147 minipc.loc
 
 ## Jellyfin na TV Samsung
 
-No aplicativo da TV, use `http://192.168.31.147:8096` quando conectado à rede do Xiaomi. O Caddy publica essa porta apenas no IP da LAN e aceita clientes da sub-rede `192.168.31.0/24`. Os endereços HTTPS `https://jellyfin.local/` e `https://jellyfin.joaogabriel.org/` continuam disponíveis.
+No aplicativo da TV, use `http://192.168.31.147:8096` quando conectado à rede do Xiaomi. O Caddy publica essa porta nos dois IPs da LAN e aceita clientes da sub-rede `192.168.31.0/24`. Os endereços HTTPS `https://jellyfin.local/` e `https://jellyfin.joaogabriel.org/` continuam disponíveis.
 
 ## Monitoramento fora de casa
 

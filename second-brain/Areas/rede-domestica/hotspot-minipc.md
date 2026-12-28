@@ -14,6 +14,8 @@ Desativei o hotspot e seu início automático com `sudo systemctl disable --now 
 
 O NetworkManager voltou a gerenciar `wlp3s0`. A varredura encontrou `JOAOGABRIEL2`, `JOAO GABRIEL` e `GO IN 5G`. A Ethernet manteve a rota padrão pelo IP local `192.168.31.147`. O painel público confirmou o hotspot desativado.
 
+O perfil `Auto JOAOGABRIEL2` passou a conectar automaticamente. A alternância entre cabo e Wi-Fi está descrita na [nota dos roteadores](roteadores.md).
+
 Para escolher uma rede, abra o menu de redes do Linux Mint ou execute `nmcli device wifi list ifname wlp3s0`. Para conectar ao perfil salvo de `JOAOGABRIEL2`, use `nmcli connection up "Auto JOAOGABRIEL2" ifname wlp3s0`. Verifique o enlace com `iw dev wlp3s0 link`.
 
 ## Configuração do hotspot quando ativado

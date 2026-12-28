@@ -1,0 +1,34 @@
+#!/bin/sh
+set -eu
+
+case "$1:$2" in
+    enp2s0:up|enp2s0:down|enp2s0:dhcp4-change|wlp3s0:up|wlp3s0:dhcp4-change|wlp3s0:down|wlp3s0:reapply) ;;
+    *) exit 0 ;;
+esac
+
+# O Redmi distribui .147 como DNS. Preserve o IP do DHCP como origem do Wi-Fi.
+service_ip=192.168.31.147
+if ip -4 address show dev enp2s0 | grep -Fq "inet $service_ip/"; then
+    active=enp2s0
+elif nmcli -g GENERAL.CONNECTION device show wlp3s0 | grep -Fxq 'Auto JOAOGABRIEL2' &&
+    ip -4 route show dev wlp3s0 | grep -q '^192\.168\.31\.0/24 '; then
+    active=wlp3s0
+else
+    active=
+fi
+
+if [ "$active" = wlp3s0 ]; then
+    if ip -4 address show dev wlp3s0 | grep -Fq "inet $service_ip/32 "; then
+        exit 0
+    fi
+    ip -4 address add "$service_ip/32" dev wlp3s0
+elif ip -4 address show dev wlp3s0 | grep -Fq "inet $service_ip/32 "; then
+    ip -4 address del "$service_ip/32" dev wlp3s0
+else
+    exit 0
+fi
+
+# Atualize os caches ARP dos clientes quando .147 muda de interface.
+if [ -n "$active" ]; then
+    busybox arping -q -U -c 2 -w 2 -I "$active" -s "$service_ip" "$service_ip"
+fi

@@ -4,11 +4,19 @@ aliases: [roteadores, modem da Vivo, modem da Goin, cofres dos roteadores]
 tags: [rede-domestica, roteador, kcenv, dual-wan, dns, adguard, upnp]
 status: active
 created: 2026-12-04
-updated: 2026-12-24
+updated: 2026-12-27
 ---
 # Roteadores da rede doméstica
 
-O Redmi recebe as duas WANs por cabo, uma do roteador da Vivo e outra do roteador da Goin. Em 2026-12-24, a Vivo estava desconectada e o mini-PC alcançava o novo roteador da Goin pelo Redmi. O mini-PC usa o cabo do Redmi em `enp2s0` como rota principal (métrica `100`) e o perfil `Goin reserva` em `wlp3s0` como reserva IPv4 (métrica `600`). A conexão automática do perfil Wi-Fi `Auto JOAOGABRIEL2` está desativada no mini-PC para evitar que ele volte à rede do Redmi enquanto a Goin reinicia.
+O Redmi recebe as duas WANs por cabo, uma do roteador da Vivo e outra do roteador da Goin. Em 2026-12-24, a Vivo estava desconectada e o mini-PC alcançava o novo roteador da Goin pelo Redmi. Desde 2026-12-27, o MiniPC usa o cabo do Redmi como rota principal (métrica `100`) e o Wi-Fi `JOAOGABRIEL2` como reserva (métrica `600`). O NetworkManager conecta automaticamente ao perfil `Auto JOAOGABRIEL2` com prioridade `110`, acima de `Goin reserva` (prioridade `100`).
+
+## Alternância entre cabo e Wi-Fi no MiniPC
+
+O Redmi ofereceu `192.168.31.147` à Ethernet e `192.168.31.153` ao Wi-Fi. A primeira reconexão pelo cabo detectou o próprio Wi-Fi usando `.147` e recebeu `.148`. Configurei `Wired connection 1` com o IP reservado `192.168.31.147/24`, gateway `192.168.31.1` e `ipv4.dad-timeout=0` para esse perfil. O Wi-Fi usa DHCP. Os dois perfis usam o AdGuard como DNS, com `.147` no cabo e `.147` e `.153` no Wi-Fi.
+
+O [script do NetworkManager](../../../deploy/rede-domestica/minipc/90-minipc-lan) adiciona `.147/32` ao Wi-Fi do Redmi quando o cabo sai e remove o endereço extra quando o cabo volta. O IP atribuído pelo DHCP continua como origem da rota padrão do Wi-Fi. O script anuncia a mudança por ARP. O [runbook](../../../deploy/rede-domestica/README.md) documenta a instalação e o ajuste `net.ipv4.ip_nonlocal_bind=1` do host. Esse ajuste permite que o Docker publique as portas mesmo quando um dos IPs está ausente no boot.
+
+Com o cabo ligado, desativei o perfil Ethernet e confirmei a rota pelo Wi-Fi e a resposta DNS e HTTPS nos dois IPs. Reativei o cabo e confirmei `.147` em `enp2s0` e `.153` em `wlp3s0`. A reserva de `.153` no Redmi ainda precisa ser confirmada. O DHCP da LAN continua anunciando `.147` e `1.1.1.1`.
 
 | Entrada no `kcenv` | Equipamento | Firmware | Hardware | Painel local |
 |---|---|---|---|---|
@@ -69,6 +77,12 @@ Na configuração anterior, o DHCP da Goin distribuía endereços de `192.168.1.
 Na LAN do Xiaomi, o AdGuard aponta `grafana.joaogabriel.org`, `bufunfa.joaogabriel.org` e `adguard.joaogabriel.org` para `192.168.31.147`. O Caddy atende em `443` com certificados do Let's Encrypt. A Goin usa a resolução pública; de fora, os túneis da Cloudflare atendem os mesmos nomes.
 
 Em 2026-12-06, o teste com cada túnel parado confirmou que os três serviços respondem pela LAN com TLS válido. A emissão e a renovação dos certificados dependem do DNS público, mas o HTTPS local funciona com os certificados válidos já armazenados no mini-PC. Veja o [runbook do deploy](../../../deploy/rede-domestica/README.md) para as regras, os contêineres e os testes.
+
+### Domínios `*.local.joaogabriel.org`
+
+O AdGuard responde aos clientes da LAN do Xiaomi com dois registros A, `192.168.31.147` e `192.168.31.153`, para `*.local.joaogabriel.org`. A porta 53 atende TCP e UDP nos dois IPs. O Caddy serve os mesmos serviços de `*.home.joaogabriel.org` com certificado wildcard próprio do Let's Encrypt. O DNS público `1.1.1.1` não resolve o novo sufixo. Use o AdGuard para acessar [minipc.local.joaogabriel.org](https://minipc.local.joaogabriel.org/).
+
+Em 2026-12-27, o painel respondeu HTTP 200 com TLS válido nos dois IPs. O painel indicou 20 serviços disponíveis, com Vivo e Autobrr fora do ar. Os sete túneis estavam saudáveis. A consulta ao AdGuard também confirmou os dois registros por TCP e UDP.
 
 ### Domínios `*.home.joaogabriel.org`
 
