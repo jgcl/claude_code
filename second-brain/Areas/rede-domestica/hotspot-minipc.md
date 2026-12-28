@@ -4,7 +4,7 @@ aliases: [hotspot minipc, MiniPC-5G-Test, Wi-Fi do mini-PC]
 tags: [rede-domestica, minipc, wifi, hotspot, dhcp]
 status: active
 created: 2026-12-13
-updated: 2026-12-27
+updated: 2026-12-28
 ---
 # Wi-Fi no mini-PC
 
@@ -12,9 +12,9 @@ updated: 2026-12-27
 
 Desativei o hotspot e seu início automático com `sudo systemctl disable --now minipc-wifi-test.service`. O DHCP e o NAT do hotspot pararam. A interface virtual `wlap0` ainda estava inativa com o IP `10.42.0.1/24`. Removi essa interface com `sudo iw dev wlap0 del`.
 
-O NetworkManager voltou a gerenciar `wlp3s0`. A varredura encontrou `JOAOGABRIEL2`, `JOAO GABRIEL` e `GO IN 5G`. A Ethernet manteve a rota padrão pelo IP local `192.168.31.147`. O painel público confirmou o hotspot desativado.
+O NetworkManager voltou a gerenciar `wlp3s0`. A varredura encontrou `JOAOGABRIEL2`, `JOAO GABRIEL` e `GO IN 5G`. Naquele dia, a Ethernet manteve a rota padrão pelo IP local `192.168.31.147`. O painel público confirmou o hotspot desativado.
 
-O perfil `Auto JOAOGABRIEL2` passou a conectar automaticamente. A alternância entre cabo e Wi-Fi está descrita na [nota dos roteadores](roteadores.md).
+O perfil `Auto JOAOGABRIEL2` passou a conectar automaticamente. Em 2026-12-28, o cabo passou para o Goin e a interface `wlp3s0` manteve o IP `192.168.31.147` na rede Xiaomi. A [nota dos roteadores](roteadores.md) descreve as duas conexões e os testes de velocidade.
 
 Para escolher uma rede, abra o menu de redes do Linux Mint ou execute `nmcli device wifi list ifname wlp3s0`. Para conectar ao perfil salvo de `JOAOGABRIEL2`, use `nmcli connection up "Auto JOAOGABRIEL2" ifname wlp3s0`. Verifique o enlace com `iw dev wlp3s0 link`.
 

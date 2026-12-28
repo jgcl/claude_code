@@ -8,15 +8,43 @@ updated: 2026-12-28
 ---
 # Roteadores da rede doméstica
 
-O Redmi recebe as duas WANs por cabo, uma do roteador da Vivo e outra do roteador da Goin. Em 2026-12-24, a Vivo estava desconectada e o mini-PC alcançava o novo roteador da Goin pelo Redmi. Desde 2026-12-27, o MiniPC usa o cabo do Redmi como rota principal (métrica `100`) e o Wi-Fi `JOAOGABRIEL2` como reserva (métrica `600`). O NetworkManager conecta automaticamente ao perfil `Auto JOAOGABRIEL2` com prioridade `110`, acima de `Goin reserva` (prioridade `100`).
+O Redmi recebe as duas WANs por cabo, uma do roteador da Vivo e outra do roteador da Goin. Em 2026-12-24, a Vivo estava desconectada e o mini-PC alcançava o novo roteador da Goin pelo Redmi. O NetworkManager conecta automaticamente ao perfil `Auto JOAOGABRIEL2` com prioridade `110`, acima de `Goin reserva` (prioridade `100`).
 
-## Alternância entre cabo e Wi-Fi no MiniPC
+## Cabo no Goin e Wi-Fi no Xiaomi desde 2026-12-28
+
+O MiniPC usa as duas conexões simultaneamente. O cabo está ligado direto ao Goin. O Wi-Fi `JOAOGABRIEL2` mantém o acesso pela LAN do Xiaomi.
+
+| Conexão | Interface | IP recebido por DHCP | Gateway | Métrica |
+|---|---|---|---|---|
+| Cabo no Goin | `enp2s0` | `192.168.1.1` | `192.168.1.254` | 100 |
+| Wi-Fi no Xiaomi | `wlp3s0` | `192.168.31.153` | `192.168.31.1` | 600 |
+
+O perfil `Wired connection 1` usa DHCP. A rota padrão passa pelo Goin. O [script do NetworkManager](../../../deploy/rede-domestica/minipc/90-minipc-lan) mantém `192.168.31.147/32` no Wi-Fi para o SSH, o AdGuard e os serviços locais. O Avahi anuncia os nomes `.local` por `wlp3s0`. Com o cabo ativo a 1 Gb/s, confirmei a rota, o acesso por `ssh dev`, o DNS e o painel em `192.168.31.147`. A reserva de `.153` no Redmi ainda precisa ser confirmada. [Configuração da rede](../../../deploy/rede-domestica/README.md)
+
+### Speedtest por interface no Grafana
+
+O painel [Internet Speed](https://grafana.joaogabriel.org/d/MBmaYd9Wk) mostra download, upload, latência e jitter para cada conexão. O coletor roda a cada 30 minutos. Na hora cheia testa o cabo e na meia hora testa o Wi-Fi. Cada interface recebe um teste por hora. O painel [Mini-PC · Visão do host](https://grafana.joaogabriel.org/d/minipc-host?viewPanel=27) mostra o tráfego real por interface.
+
+O contêiner `prometheus-speedtest-exporter` em `/Projects/grafana` usa a rede do host e passa `--interface` ao Speedtest. O coletor valida a interface informada pelo programa e grava o resultado no volume `speedtest_metrics`. O Node Exporter lê os arquivos a cada 30 segundos. O alerta `SpeedtestScrapeMissing` acompanha a falta de medições bem-sucedidas por 125 minutos em cada interface.
+
+O servidor SuperNet-ES (`9417`) usa o IPv4 `131.255.144.3` de `test4.supernetes.com.br` no Compose. A rota IPv6 existe só pelo cabo. A rotação anterior falhou em 8 dos últimos 12 testes. A série **Histórico** preserva as medições anteriores sem identificação de interface.
+
+| Validação em 2026-12-28 | Download | Upload | Latência | Jitter |
+|---|---:|---:|---:|---:|
+| Cabo no Goin | 649,3 Mb/s | 328,1 Mb/s | 9,749 ms | 0,083 ms |
+| Wi-Fi no Xiaomi | 227,3 Mb/s | 345,9 Mb/s | 11,548 ms | 0,692 ms |
+
+Para conferir as medições no MiniPC, execute `docker compose logs --tail 4 prometheus-speedtest-exporter` em `/Projects/grafana`. [Configuração do Speedtest no Grafana](https://github.com/jgcl/grafana/blob/e5d1f43e8e7b243c867a07cf3066aa13bded3858/README.md#speedtest-por-interface)
+
+### Configuração anterior em 2026-12-27
 
 O Redmi ofereceu `192.168.31.147` à Ethernet e `192.168.31.153` ao Wi-Fi. A primeira reconexão pelo cabo detectou o próprio Wi-Fi usando `.147` e recebeu `.148`. Configurei `Wired connection 1` com o IP reservado `192.168.31.147/24`, gateway `192.168.31.1` e `ipv4.dad-timeout=0` para esse perfil. O Wi-Fi usa DHCP. Os dois perfis usam o AdGuard como DNS, com `.147` no cabo e `.147` e `.153` no Wi-Fi.
 
-O [script do NetworkManager](../../../deploy/rede-domestica/minipc/90-minipc-lan) adiciona `.147/32` ao Wi-Fi do Redmi quando o cabo sai e remove o endereço extra quando o cabo volta. O IP atribuído pelo DHCP continua como origem da rota padrão do Wi-Fi. O script anuncia a mudança por ARP. O [runbook](../../../deploy/rede-domestica/README.md) documenta a instalação e o ajuste `net.ipv4.ip_nonlocal_bind=1` do host. Esse ajuste permite que o Docker publique as portas mesmo quando um dos IPs está ausente no boot.
+O script adicionava `.147/32` ao Wi-Fi do Redmi quando o cabo saía e removia o endereço extra quando o cabo voltava. O IP do DHCP continuava como origem da rota padrão do Wi-Fi. O script anunciava a mudança por ARP. O [runbook](../../../deploy/rede-domestica/README.md) documenta a instalação e o ajuste `net.ipv4.ip_nonlocal_bind=1` do host. Esse ajuste permite que o Docker publique as portas mesmo quando um dos IPs está ausente no boot.
 
-Com o cabo ligado, desativei o perfil Ethernet e confirmei a rota pelo Wi-Fi e a resposta DNS e HTTPS nos dois IPs. Reativei o cabo e confirmei `.147` em `enp2s0` e `.153` em `wlp3s0`. A reserva de `.153` no Redmi ainda precisa ser confirmada. O DHCP da LAN continua anunciando `.147` e `1.1.1.1`.
+Com o cabo ligado, desativei o perfil Ethernet e confirmei a rota pelo Wi-Fi e a resposta DNS e HTTPS nos dois IPs. Reativei o cabo e confirmei `.147` em `enp2s0` e `.153` em `wlp3s0`. O DHCP da LAN continua anunciando `.147` e `1.1.1.1`.
+
+## Equipamentos e painéis locais
 
 | Entrada no `kcenv` | Equipamento | Firmware | Hardware | Painel local |
 |---|---|---|---|---|
