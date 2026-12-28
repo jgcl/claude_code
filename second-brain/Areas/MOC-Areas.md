@@ -12,6 +12,7 @@ MOC só pra humanos; o Claude usa `_index.md`.
 - [[atualizacoes-docker-minipc]] — versões em uso e atualizações disponíveis das imagens Docker do MiniPC
 - [[atualizar-python-go]] — como atualizar Python e Go no Mac via Homebrew
 - [[claudinho]] — menu de atalhos no terminal (sessões claude/agy/opencode, pastas, codeburn, cf-tunnel, kcenv)
+- [[eden-minipc]] — emulador de Switch no Linux Mint, testes dos jogos e memória da Radeon 780M
 - [[hotspot-minipc]] — ativar e desativar o hotspot do mini-PC com DHCP e internet pela Ethernet
 - [[kcenv]] — script que move segredos de .env pro Keychain e injeta no runtime
 - [[midia-minipc]] — Sonarr, Radarr, Prowlarr, qBittorrent e perfis 4K no mini-PC
