@@ -8,12 +8,12 @@ Claude Code, Codex e OpenCode e de notas .md.
     stats                      contagens por fonte, resumos pendentes, vetores, último sync
     search "<consulta>" [-n N] BM25 (+ vetores, fundidos por RRF)
     show <id> [--summary] [--max N]  mostra a sessão/nota indexada (--summary: só o resumo)
-    summarize [ids|--all] [--yes]  resumo por sessão via `claude -p` ou `opencode run`
-                               (SESSION_RECALL_SUMMARY_ENGINE=opencode + SESSION_RECALL_SUMMARY_MODEL)
+    summarize [ids|--all] [--yes]  resumo por sessão via `claude -p`, `opencode run` ou `codex exec`
+                               (SESSION_RECALL_SUMMARY_ENGINE + SESSION_RECALL_SUMMARY_MODEL)
 
 Só stdlib. `fastembed` é opcional: sem ele a busca é BM25 puro.
 Env: SESSION_RECALL_NOTES_DIR, SESSION_RECALL_DB, SESSION_RECALL_MODEL (embeddings),
-SESSION_RECALL_SUMMARY_ENGINE (claude|opencode), SESSION_RECALL_SUMMARY_MODEL,
+SESSION_RECALL_SUMMARY_ENGINE (claude|opencode|codex), SESSION_RECALL_SUMMARY_MODEL,
 SESSION_RECALL_MODELS (cache dos modelos), SESSION_RECALL_UV_PYTHON, SESSION_RECALL_SKIP.
 """
 import argparse
@@ -55,6 +55,8 @@ def summary_engine():
 
 
 def summary_model():
+    if summary_engine() == "codex":
+        return os.environ.get("SESSION_RECALL_SUMMARY_MODEL", "gpt-6-luna")
     if summary_engine() == "opencode":
         return os.environ.get("SESSION_RECALL_SUMMARY_MODEL", "openrouter/deepseek/deepseek-v4.1-flash")
     return os.environ.get("SESSION_RECALL_SUMMARY_MODEL", "claude-sonnet-5-5")
@@ -144,21 +146,22 @@ def codex_items():
 
 
 def read_codex(f):
-    sid, cwd, ts, turns = f.stem[-36:], None, None, []
+    sid, cwd, ts, turns = None, None, None, []
     for line in f.read_text(errors="replace").splitlines():
         try:
             d = json.loads(line)
         except ValueError:
             continue
         p = d.get("payload") or {}
-        if d.get("type") == "session_meta":
-            sid, cwd, ts = p.get("id") or sid, p.get("cwd"), epoch(p.get("timestamp"))
+        # Uma sessão derivada pode trazer os metadados da sessão original depois dos seus.
+        if d.get("type") == "session_meta" and sid is None:
+            sid, cwd, ts = p.get("id") or f.stem[-36:], p.get("cwd"), epoch(p.get("timestamp"))
         elif d.get("type") == "response_item" and p.get("type") == "message" and p.get("role") in ("user", "assistant"):
             for b in p.get("content") or []:
                 t = clean(p["role"], b.get("text")) if b.get("type") in ("input_text", "output_text") else None
                 if t:
                     turns.append(("U: " if p["role"] == "user" else "A: ") + t)
-    return session(sid, cwd, ts, None, turns, str(f))
+    return session(sid or f.stem[-36:], cwd, ts, None, turns, str(f))
 
 
 def opencode_items():
@@ -491,10 +494,17 @@ def transcript(db, d):
 
 
 def run_summary(text, env):
-    """texto -> (resumo, erro). claude -p ou, com SUMMARY_ENGINE=opencode, opencode run."""
+    """texto -> (resumo, erro)."""
     if summary_engine() == "opencode":
         # --archived: a sessão do resumo não entra nas listas do OpenCode nem no índice (ver opencode_items)
         argv = ["opencode", "run", "--archived", "--format", "json", "--model", summary_model()]
+        text = f"{PROMPT}\n\n{text}"
+    elif summary_engine() == "codex":
+        argv = ["codex", "exec", "--ephemeral", "--ignore-user-config", "--skip-git-repo-check",
+                "--model", summary_model(), "--effort", "low", "--sandbox", "read-only",
+                "--no-read-memories", "--no-subagents", "--web-search", "disabled",
+                "--disable", "hooks", "--disable", "shell_tool", "--disable", "plugins",
+                "--disable", "apps", "-"]
         text = f"{PROMPT}\n\n{text}"
     else:
         argv = ["claude", "-p", PROMPT, "--model", summary_model(), "--no-session-persistence", "--tools", ""]
@@ -534,13 +544,17 @@ def summarize_docs(db, docs):
 
 
 def summarize_ended(db):
-    """SessionEnd: resume a sessão que acabou (session_id no JSON do stdin), se tiver texto suficiente."""
+    """SessionEnd: resume a sessão identificada pelo session_id do hook."""
     try:
         sid = json.load(sys.stdin).get("session_id")
     except (ValueError, AttributeError):
         return
     d = sid and db.execute("SELECT * FROM docs WHERE sid=? AND source!='note'", (sid,)).fetchone()
-    if d and len(body(db, d[0])) >= MIN_AUTO_CHARS:
+    if not d:
+        return
+    # No Codex, o hook deve cobrir também as sessões curtas.
+    minimum = 1 if d[2] == "codex" else MIN_AUTO_CHARS
+    if len(body(db, d[0])) >= minimum:
         summarize_docs(db, [d])
 
 
@@ -595,7 +609,7 @@ def main(argv=None):
     s.add_argument("--summary", action="store_true", help="só o resumo completo (sem o conteúdo)")
     s.add_argument("--max", type=int, default=8000, help="máx. de caracteres (0 = tudo)")
     s.set_defaults(fn=cmd_show)
-    s = sub.add_parser("summarize", help="resume sessões via claude -p ou opencode run (só com --yes)")
+    s = sub.add_parser("summarize", help="resume sessões via claude -p, opencode run ou codex exec (só com --yes)")
     s.add_argument("refs", nargs="*")
     s.add_argument("--all", action="store_true", help="todas as sessões sem resumo")
     s.add_argument("--yes", action="store_true", help="confirma o gasto; sem isso só mostra o plano")

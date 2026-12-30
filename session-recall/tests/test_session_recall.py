@@ -68,6 +68,7 @@ class Base(unittest.TestCase):
         con.close()
         jl(self.tmp / ".codex/sessions/2026/05/01/rollout-2026-05-01T10-00-00-0000aaaa-0000-0000-0000-00000000bbbb.jsonl",
            {"type": "session_meta", "payload": {"id": "0000aaaa-0000-0000-0000-00000000bbbb", "cwd": "/work/api", "timestamp": "2026-05-01T11:00:00Z"}},
+           {"type": "session_meta", "payload": {"id": "parent", "cwd": "/work/parent"}},
            {"type": "response_item", "payload": {"type": "message", "role": "user", "content": [{"type": "input_text", "text": "<environment_context>x</environment_context>"}]}},
            {"type": "response_item", "payload": {"type": "message", "role": "user", "content": [{"type": "input_text", "text": "otimizar query do hasura"}]}})
 
@@ -179,6 +180,24 @@ class Tests(Base):
         con.close()
         self.assertIn("opencode: 1 new", run("sync")[1])
         self.assertIn("nada encontrado", run("search", "arquivadazebra")[1])
+
+    def test_codex_hook_summarizes_only_ended_session(self):
+        sid = "0000aaaa-0000-0000-0000-00000000bbbb"
+        payload = io.StringIO(json.dumps({"hook_event_name": "SessionEnd", "session_id": sid}))
+        done = subprocess.CompletedProcess([], 0, stdout="Resumo da consulta Hasura\n", stderr="")
+        with mock.patch.dict(os.environ, {"SESSION_RECALL_SUMMARY_ENGINE": "codex"}), \
+                mock.patch.object(sr.subprocess, "run", return_value=done) as m, \
+                mock.patch.object(sys, "stdin", payload):
+            run("sync", "--quiet", "--hook")
+        m.assert_called_once()
+        argv = m.call_args[0][0]
+        self.assertEqual(argv[:2], ["codex", "exec"])
+        self.assertIn("gpt-6-luna", argv)
+        self.assertIn("--ephemeral", argv)
+        self.assertEqual(m.call_args[1]["env"]["SESSION_RECALL_SKIP"], "1")
+        self.assertIn("otimizar query do hasura", m.call_args[1]["input"])
+        self.assertEqual(run("show", sid, "--summary")[1].strip(), "Resumo da consulta Hasura")
+        self.assertIn("sem resumo", run("show", "abc", "--summary")[1])
 
     def test_hook_summarizes_ended_session(self):
         done = subprocess.CompletedProcess([], 0, stdout="Resumo auto zebra\n", stderr="")

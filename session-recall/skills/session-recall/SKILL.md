@@ -20,11 +20,11 @@ Script (mesma pasta deste SKILL.md): `session_recall.py`. Rode com `python3 <bas
 - Em cada resultado, mostre ao usuário: **pasta, data, session id e o comando de resume**. Para nota, o caminho do arquivo.
 
 ## Comandos
-- `sync [--embed]`: atualiza o índice (o hook SessionEnd usa `sync --hook`, que também resume a sessão que acabou (motor `claude -p` ou `opencode run`, ver abaixo), autorizado pelo usuário só para esse caso). `--embed` gera vetores (fastembed via `uv`, baixa ~220 MB de modelo na primeira vez): só com OK do usuário.
+- `sync [--embed]` atualiza o índice. O hook SessionEnd usa `sync --hook` para resumir a sessão encerrada. `--embed` gera vetores (fastembed via `uv`, baixa ~220 MB de modelo na primeira vez) só com OK do usuário.
 - `stats`: contagens do índice, resumos pendentes e último sync. `sync --full` reindexa tudo (resumos ficam).
 - `search "<consulta>" [-n 10]`: BM25 e, se houver vetores, fusão RRF.
 - `show <id> --summary`: só o resumo completo. Comece por aqui; se for o que o usuário procura, `show <id>` traz a conversa (prefixo do id basta; `--max 0` para tudo).
-- `summarize <id>... | --all`: resumo manual de sessões antigas via `claude -p` (padrão) ou `opencode run` (`SESSION_RECALL_SUMMARY_ENGINE=opencode`, modelo de `SESSION_RECALL_SUMMARY_MODEL`). Custa tokens/créditos.
+- `summarize <id>... | --all` resume sessões antigas via `claude -p` (padrão), `opencode run` (`SESSION_RECALL_SUMMARY_ENGINE=opencode`) ou `codex exec` (`SESSION_RECALL_SUMMARY_ENGINE=codex`, padrão `gpt-6-luna`). Use `SESSION_RECALL_SUMMARY_MODEL` para escolher outro modelo. Custa tokens/créditos.
   1. Rode **sem** `--yes`: mostra quantas sessões e o tamanho.
   2. Passe esse plano ao usuário e espere o OK.
   3. Só então rode de novo com `--yes`. Nunca chame `--yes` sem o OK. A autorização do hook SessionEnd não cobre `summarize --all` nem sessões antigas.
